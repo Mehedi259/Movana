@@ -8,6 +8,12 @@ class OfferClaimedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sub = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final plan = sub?['plan'];
+    final planName = plan is Map ? (plan['name']?.toString() ?? 'Pro') : 'Pro';
+    final credits = sub?['total_credits_available'] ?? (plan is Map ? plan['credits_per_month'] : 0) ?? 0;
+    final renewalDate = sub?['current_period_end']?.toString() ?? 'Next month';
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -16,65 +22,38 @@ class OfferClaimedScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Success Icon
               Container(
-                width: 150,
-                height: 150,
+                width: 140,
+                height: 140,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check,
-                      size: 60,
-                      color: Colors.white,
-                    ),
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                    child: const Icon(Icons.check, size: 54, color: Colors.white),
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
-              // Title
+              const SizedBox(height: 28),
               const Text(
                 'Offer Claimed',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 32),
-              // Success Message
-              const Text(
-                "You're all set, Alex! 🎉",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               Text(
-                'Your free month of MOVANA Pro has been activated. We\'ve added 80 credits to your account to get you started.',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
+                'Your $planName membership has been activated with $credits credits in your wallet.',
+                style: TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.5),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 32),
-              // Pro Membership Card
+              const SizedBox(height: 28),
               Container(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withOpacity(0.1),
+                  color: AppColors.success.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -85,7 +64,7 @@ class OfferClaimedScreen extends StatelessWidget {
                         Icon(Icons.verified, color: AppColors.success),
                         const SizedBox(width: 8),
                         Text(
-                          'Pro Membership Active',
+                          '$planName Membership Active',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -94,29 +73,17 @@ class OfferClaimedScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    _BenefitRow(icon: Icons.check, text: '80 monthly credits'),
-                    const SizedBox(height: 8),
-                    _BenefitRow(icon: Icons.check, text: 'Priority booking'),
-                    const SizedBox(height: 8),
-                    _BenefitRow(icon: Icons.check, text: 'Unlimited spa access'),
-                    const Divider(height: 32),
+                    const SizedBox(height: 14),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Next billing:',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14,
-                          ),
+                          'Period ends / renewal:',
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
                         ),
-                        const Text(
-                          '\$49.00 on Nov 24, 2023',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
+                        Text(
+                          renewalDate,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                       ],
                     ),
@@ -124,22 +91,14 @@ class OfferClaimedScreen extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              // View My Plan Button
               CustomButton(
                 text: 'View My Plan',
-                onPressed: () {
-                  Navigator.pushNamed(context, AppRoutes.profile);
-                },
+                onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.plans),
               ),
               const SizedBox(height: 12),
-              // Back to Home Button
               TextButton(
                 onPressed: () {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    AppRoutes.home,
-                    (route) => false,
-                  );
+                  Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (route) => false);
                 },
                 child: const Text('Back to Home'),
               ),
@@ -147,30 +106,6 @@ class OfferClaimedScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _BenefitRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _BenefitRow({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: AppColors.success),
-        const SizedBox(width: 12),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 16),
-        ),
-      ],
     );
   }
 }

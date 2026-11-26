@@ -38,7 +38,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'Offer Claimed',
+          'Booking Confirmed',
           style: TextStyle(
             color: Color(0xFF0B191D),
             fontSize: 18,

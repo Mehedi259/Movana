@@ -82,7 +82,7 @@ However, no method of transmission over the internet is 100% secure, and we cann
 • Data portability
 • Withdraw consent at any time
 
-To exercise these rights, please contact us at privacy@movana.com.''',
+To exercise these rights, please contact us at admin@movana.ec.''',
           ),
           SizedBox(height: 12),
           _ExpandableSection(
@@ -119,15 +119,16 @@ Your continued use of our services after changes constitutes acceptance of the u
             title: '9. Contact Us',
             content: '''If you have any questions about this Privacy Policy, please contact us:
 
-Email: privacy@movana.com
-Phone: +1 (555) 123-4567
-Address: 123 Fitness Street, San Francisco, CA 94102
+Operator: MOVANA GROUP S.A. (RUC: 1792769507001)
+Email: admin@movana.ec
+Web: https://movana.ec
+Address: Quito, República del Ecuador
 
 We will respond to your inquiry within 30 days.''',
           ),
           SizedBox(height: 24),
           Text(
-            'Last Updated: May 9, 2026',
+            'Last Updated: October 30, 2026',
             style: TextStyle(
               color: Colors.grey,
               fontSize: 12,

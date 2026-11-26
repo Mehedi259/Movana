@@ -61,7 +61,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Chnage Password'),
+        title: const Text('Change Password'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -74,7 +74,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 20),
               // Current Password
               const Text(
-                'Current Pass',
+                'Current Password',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,

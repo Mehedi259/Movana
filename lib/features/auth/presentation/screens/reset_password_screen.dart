@@ -3,6 +3,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/custom_button.dart';
+import '../../services/auth_service.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -26,19 +27,50 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _handleResetPassword() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      await Future.delayed(const Duration(seconds: 2));
+  Future<void> _handleResetPassword(String resetToken) async {
+    if (!_formKey.currentState!.validate()) return;
+    if (resetToken.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reset token missing. Please restart verification.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.setNewPassword(
+        resetToken: resetToken,
+        newPassword: _passwordController.text,
+        confirmNewPassword: _confirmPasswordController.text,
+      );
       if (mounted) {
         setState(() => _isLoading = false);
-        Navigator.pushNamed(context, AppRoutes.resetPasswordSuccess);
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          AppRoutes.resetPasswordSuccess,
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final resetToken = ModalRoute.of(context)?.settings.arguments as String? ?? '';
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -53,7 +85,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Title
                 Text(
                   'Create New Password',
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
@@ -63,13 +94,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please enter a new password to change',
+                  'Please enter a new password for your Movana account',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
                 ),
                 const SizedBox(height: 40),
-                // New Password Field
                 TextFormField(
                   controller: _passwordController,
                   validator: Validators.password,
@@ -79,9 +109,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     hintText: 'Password',
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+                        _obscurePassword ? Icons.visibility_off : Icons.visibility,
                       ),
                       onPressed: () {
                         setState(() => _obscurePassword = !_obscurePassword);
@@ -90,7 +118,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                // Confirm Password Field
                 TextFormField(
                   controller: _confirmPasswordController,
                   validator: (value) {
@@ -117,10 +144,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
                 const Spacer(),
-                // Create Password Button
                 CustomButton(
                   text: 'Create Password',
-                  onPressed: _handleResetPassword,
+                  onPressed: () => _handleResetPassword(resetToken),
                   isLoading: _isLoading,
                 ),
               ],

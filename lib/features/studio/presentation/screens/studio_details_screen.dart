@@ -83,7 +83,9 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           borderRadius: BorderRadius.circular(12),
                           child: _studio!['cover_photo'] != null
                               ? Image.network(
-                                  _studio!['cover_photo'],
+                                  _studio!['cover_photo'].toString().startsWith('http')
+                                      ? _studio!['cover_photo'].toString()
+                                      : 'https://api.movana.ec${_studio!['cover_photo']}',
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, error, stackTrace) => Image.asset(
                                     'assets/ZenFlowStudio.png',
@@ -92,7 +94,9 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                 )
                               : (_studio!['images'] != null && (_studio!['images'] as List).isNotEmpty)
                                   ? Image.network(
-                                      _studio!['images'][0]['image'],
+                                      _studio!['images'][0]['image'].toString().startsWith('http')
+                                          ? _studio!['images'][0]['image'].toString()
+                                          : 'https://api.movana.ec${_studio!['images'][0]['image']}',
                                       fit: BoxFit.cover,
                                       errorBuilder: (context, error, stackTrace) => Image.asset(
                                         'assets/ZenFlowStudio.png',
@@ -283,16 +287,16 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
+                        children: [
+                          const Icon(
                             Icons.trending_up,
                             size: 12,
                             color: Color(0xFF0F5238),
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Text(
-                            '1,000+ bookings this week',
-                            style: TextStyle(
+                            '${(_studio!['classes'] as List?)?.length ?? 0} active classes available',
+                            style: const TextStyle(
                               color: Color(0xFF0F5238),
                               fontSize: 14,
                               fontFamily: 'Lexend',
@@ -379,46 +383,25 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                             ),
                           ),
                           child: Row(
-                            children: [
-                              _DateTab(
-                                day: 'TODAY',
-                                date: '15',
-                                isSelected: _selectedDay == 'TODAY',
-                                onTap: () => setState(() => _selectedDay = 'TODAY'),
-                              ),
-                              _DateTab(
-                                day: 'MON',
-                                date: '16',
-                                isSelected: _selectedDay == 'MON',
-                                onTap: () => setState(() => _selectedDay = 'MON'),
-                              ),
-                              _DateTab(
-                                day: 'TUE',
-                                date: '17',
-                                isSelected: _selectedDay == 'TUE',
-                                onTap: () => setState(() => _selectedDay = 'TUE'),
-                              ),
-                              _DateTab(
-                                day: 'WED',
-                                date: '18',
-                                isSelected: _selectedDay == 'WED',
-                                onTap: () => setState(() => _selectedDay = 'WED'),
-                              ),
-                              _DateTab(
-                                day: 'THU',
-                                date: '19',
-                                isSelected: _selectedDay == 'THU',
-                                onTap: () => setState(() => _selectedDay = 'THU'),
-                              ),
-                            ],
+                            children: List.generate(5, (i) {
+                              final dayDate = DateTime.now().add(Duration(days: i));
+                              const names = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+                              final label = i == 0 ? 'TODAY' : names[dayDate.weekday - 1];
+                              return _DateTab(
+                                day: label,
+                                date: '${dayDate.day}',
+                                isSelected: _selectedDay == label,
+                                onTap: () => setState(() => _selectedDay = label),
+                              );
+                            }),
                           ),
                         ),
                         const SizedBox(height: 12),
                         // Class Cards
                         if (_studio!['classes'] != null && (_studio!['classes'] as List).isNotEmpty)
                           ...(_studio!['classes'] as List).map((cls) {
-                            String startTimeStr = cls['start_time'] ?? '00:00:00';
-                            String time = startTimeStr.substring(0, 5); // Assuming format "HH:MM:SS"
+                            String startTimeStr = cls['start_time']?.toString() ?? '00:00';
+                            String time = startTimeStr.length >= 5 ? startTimeStr.substring(0, 5) : startTimeStr;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 2.0),
                               child: _ClassTimeCard(
@@ -509,10 +492,10 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           child: Row(
                             children: [
                               Column(
-                                children: const [
+                                children: [
                                   Text(
-                                    '4.8',
-                                    style: TextStyle(
+                                    '${_studio!['average_rating'] ?? 0}',
+                                    style: const TextStyle(
                                       color: Color(0xFF191C1A),
                                       fontSize: 32,
                                       fontFamily: 'Lexend',
@@ -520,7 +503,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                       height: 1.19,
                                     ),
                                   ),
-                                  Text(
+                                  const Text(
                                     'out of 5',
                                     style: TextStyle(
                                       color: Color(0xFF404943),
@@ -539,17 +522,20 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                   Row(
                                     children: List.generate(
                                       5,
-                                      (index) => const Icon(
-                                        Icons.star,
-                                        size: 16,
-                                        color: Color(0xFFFFB800),
-                                      ),
+                                      (index) {
+                                        final avg = double.tryParse('${_studio!['average_rating'] ?? 0}') ?? 0.0;
+                                        return Icon(
+                                          index < avg.round() ? Icons.star : Icons.star_border,
+                                          size: 16,
+                                          color: const Color(0xFFFFB800),
+                                        );
+                                      },
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  const Text(
-                                    'Based on 30k+ ratings',
-                                    style: TextStyle(
+                                  Text(
+                                    'Based on ${_studio!['review_count'] ?? 0} ratings',
+                                    style: const TextStyle(
                                       color: Color(0xFF404943),
                                       fontSize: 14,
                                       fontFamily: 'Lexend',
@@ -624,7 +610,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                   ),
                   const Expanded(
                     child: Text(
-                      'Studio Detils',
+                      'Studio Details',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Color(0xFF0B191D),

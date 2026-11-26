@@ -5,6 +5,7 @@ import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../profile/services/profile_service.dart';
 import '../../services/home_service.dart';
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/utils/shared_prefs_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,7 +18,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   String _userName = 'User';
   String _credits = '0';
-  String _location = 'Location not set';
+  String _location = 'Quito, Ecuador';
   List<dynamic> _classes = [];
   List<dynamic> _studios = [];
 
@@ -29,12 +30,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _fetchData() async {
     try {
+      final locPrefsFuture = SharedPrefsHelper.getLocationPrefs();
       final profileFuture = ProfileService.getProfile();
       final creditsFuture = HomeService.getCreditStatus().catchError((_) => <String, dynamic>{});
       final classesFuture = HomeService.getClasses().catchError((_) => <dynamic>[]);
       final studiosFuture = HomeService.getStudios().catchError((_) => <dynamic>[]);
 
-      final results = await Future.wait([profileFuture, creditsFuture, classesFuture, studiosFuture]);
+      final results = await Future.wait([profileFuture, creditsFuture, classesFuture, studiosFuture, locPrefsFuture]);
 
       if (mounted) {
         setState(() {
@@ -42,9 +44,15 @@ class _HomeScreenState extends State<HomeScreen> {
           final creditsData = results[1] as Map<String, dynamic>;
           _classes = results[2] as List<dynamic>;
           _studios = results[3] as List<dynamic>;
+          final locPrefs = results[4] as Map<String, dynamic>;
 
-          _userName = profile['name']?.toString() ?? 'User';
-          _location = profile['location']?.toString() ?? 'Location not set';
+          _userName = (profile['name']?.toString().trim().isNotEmpty == true)
+              ? profile['name'].toString()
+              : (profile['full_name']?.toString() ?? 'User');
+          final profLoc = profile['location']?.toString().trim() ?? '';
+          _location = profLoc.isNotEmpty
+              ? profLoc
+              : (locPrefs['name']?.toString() ?? 'Quito, Ecuador');
           _credits = creditsData['total_available']?.toString() ?? '0';
           _isLoading = false;
         });
@@ -255,102 +263,110 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 20),
                 // Promo Banner
-                Container(
-                  width: double.infinity,
-                  height: 140,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'LIMITED OFFER',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.33,
-                                  letterSpacing: 0.50,
+                GestureDetector(
+                  onTap: () async {
+                    final claimed = await Navigator.pushNamed(context, AppRoutes.specialOffer);
+                    if (claimed == true) {
+                      _fetchData();
+                    }
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    height: 140,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Stack(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'LIMITED OFFER',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.33,
+                                    letterSpacing: 0.50,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'First Month Free 🎉',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                height: 1.33,
-                                letterSpacing: -0.30,
+                              const SizedBox(height: 8),
+                              Text(
+                                'First Month Free 🎉',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.33,
+                                  letterSpacing: -0.30,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Try Pro plan at no cost. Unlock 40 classes.',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w400,
-                                height: 1.33,
+                              const SizedBox(height: 4),
+                              Text(
+                                'Try Pro plan at no cost. Unlock 40 classes.',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.33,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Claim Now',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: AppColors.primaryDark,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.33,
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Claim Now',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: AppColors.primaryDark,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        height: 1.33,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_forward,
-                                    size: 16,
-                                    color: AppColors.primaryDark,
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.arrow_forward,
+                                      size: 16,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 32),
@@ -367,15 +383,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1.38,
                       ),
                     ),
-                    Text(
-                      'See all',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textDark,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        decoration: TextDecoration.underline,
-                        height: 1.50,
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.search),
+                      child: Text(
+                        'See all',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textDark,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                          height: 1.50,
+                        ),
                       ),
                     ),
                   ],
@@ -448,9 +467,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             time: cls['start_time']?.toString() ?? 'Time',
                             credits: '${cls['price'] ?? 0} cr',
                             spotsLeft: '${cls['capacity'] ?? 0} spots left',
-                            imagePath: (cls['images'] != null && (cls['images'] as List).isNotEmpty)
-                                ? (cls['images'][0]['image'] ?? '')
-                                : 'assets/Morning.png',
+                            imagePath: () {
+                              final raw = (cls['images'] != null && (cls['images'] as List).isNotEmpty)
+                                  ? cls['images'][0]['image']?.toString()
+                                  : null;
+                              final resolved = ApiConstants.resolveMediaUrl(raw);
+                              return resolved.isNotEmpty ? resolved : 'assets/Morning.png';
+                            }(),
                             onTap: () {
                               final classId = int.tryParse(cls['id']?.toString() ?? '');
                               if (classId != null) {
@@ -477,15 +500,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1.38,
                       ),
                     ),
-                    Text(
-                      'See all',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textDark,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        decoration: TextDecoration.underline,
-                        height: 1.50,
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.search),
+                      child: Text(
+                        'See all',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textDark,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                          height: 1.50,
+                        ),
                       ),
                     ),
                   ],
@@ -498,19 +524,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else
                   ..._studios.map((studio) {
+                    final minC = studio['start_credit'];
+                    final maxC = studio['end_credit'];
+                    final crLabel = (minC != null && maxC != null)
+                        ? '$minC-$maxC cr'
+                        : (minC != null ? '$minC+ cr' : 'Explore');
+                    final rating = studio['average_rating'];
+                    final spotLabel = (rating != null && rating.toString() != '0' && rating.toString() != '0.0')
+                        ? '★ $rating'
+                        : (studio['city']?.toString() ?? 'Open');
+                    final rawImg = studio['cover_photo']?.toString() ??
+                        ((studio['images'] != null && (studio['images'] as List).isNotEmpty)
+                            ? studio['images'][0]['image']?.toString()
+                            : null);
+                    final resolvedStudioImg = ApiConstants.resolveMediaUrl(rawImg);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),
                       child: _ClassListItem(
                         name: studio['name']?.toString() ?? 'Studio Name',
                         studio: studio['primary_category']?.toString() ?? 'Category',
                         time: studio['full_address']?.toString() ?? 'Near you',
-                        credits: '1-3 cr',
-                        spotsLeft: 'Open',
-                        imagePath: studio['cover_photo'] != null 
-                            ? studio['cover_photo'].toString() 
-                            : (studio['images'] != null && (studio['images'] as List).isNotEmpty) 
-                                ? studio['images'][0]['image'].toString() 
-                                : 'assets/ZenFlowStudio.png',
+                        credits: crLabel,
+                        spotsLeft: spotLabel,
+                        imagePath: resolvedStudioImg.isNotEmpty ? resolvedStudioImg : 'assets/ZenFlowStudio.png',
                         onTap: () {
                           Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studio['id']);
                         },

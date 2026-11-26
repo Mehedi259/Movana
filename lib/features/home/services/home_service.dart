@@ -38,21 +38,25 @@ class HomeService {
     }
   }
 
-  static Future<List<dynamic>> getStudios() async {
+  static Future<List<dynamic>> getStudios({double? lat, double? lng}) async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.studios),
+      final locPrefs = await SharedPrefsHelper.getLocationPrefs();
+      final double targetLat = lat ?? (locPrefs['lat'] as double);
+      final double targetLng = lng ?? (locPrefs['lng'] as double);
+
+      final uri = Uri.parse(
+        '${ApiConstants.allStudios}?latitude=$targetLat&longitude=$targetLng',
+      );
+      final response = await http.get(uri, headers: await _getHeaders());
+      if (response.statusCode == 200) {
+        return _processListResponse(response);
+      }
+      // Fallback to /studios/nearby/ anchored around Quito / saved prefs
+      final fallback = await http.get(
+        Uri.parse(ApiConstants.nearbyStudios(targetLat, targetLng, 20000)),
         headers: await _getHeaders(),
       );
-      if (response.statusCode == 404) {
-         // Fallback to explore/nearby if /studios/ is 404
-         final fallbackResponse = await http.get(
-           Uri.parse('${ApiConstants.baseUrl}/studios/nearby/?latitude=0&longitude=0&radius=1000'),
-           headers: await _getHeaders(),
-         );
-         return _processListResponse(fallbackResponse);
-      }
-      return _processListResponse(response);
+      return _processListResponse(fallback);
     } catch (e) {
       _handleException(e);
       rethrow;
@@ -60,7 +64,6 @@ class HomeService {
   }
 
   static void _handleException(dynamic e) {
-    print('API Error (Home): $e');
     if (!e.toString().startsWith('Exception: ')) {
       throw Exception('Failed to connect to server.');
     }
@@ -68,7 +71,7 @@ class HomeService {
 
   static Map<String, dynamic> _processResponse(http.Response response) {
     if (response.body.isEmpty) return {};
-    final decoded = json.decode(response.body);
+    final decoded = json.decode(utf8.decode(response.bodyBytes));
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return decoded is Map ? decoded as Map<String, dynamic> : {'data': decoded};
     } else {
@@ -78,7 +81,7 @@ class HomeService {
 
   static List<dynamic> _processListResponse(http.Response response) {
     if (response.body.isEmpty) return [];
-    final decoded = json.decode(response.body);
+    final decoded = json.decode(utf8.decode(response.bodyBytes));
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (decoded is List) return decoded;
       if (decoded is Map && decoded.containsKey('results')) return decoded['results'] as List;
@@ -99,9 +102,9 @@ class HomeService {
           return errors.values.first.toString();
         }
       } else if (decoded.containsKey('detail')) {
-        return decoded['detail'];
+        return decoded['detail'].toString();
       } else if (decoded.containsKey('message')) {
-        return decoded['message'];
+        return decoded['message'].toString();
       }
     }
     return decoded.toString();

@@ -134,10 +134,46 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
             // Add Interests Button
             OutlinedButton.icon(
               onPressed: () {
-                // Show dialog to add custom interest
+                final controller = TextEditingController();
+                showDialog<void>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Add Interest'),
+                    content: TextField(
+                      controller: controller,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. Swimming, CrossFit, Climbing',
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          final val = controller.text.trim();
+                          if (val.isNotEmpty) {
+                            setState(() {
+                              if (!_allInterests.contains(val)) {
+                                _allInterests.add(val);
+                              }
+                              if (!_selectedInterests.contains(val)) {
+                                _selectedInterests.add(val);
+                              }
+                            });
+                          }
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                );
               },
               icon: const Icon(Icons.add),
-              label: const Text('Add Interestes'),
+              label: const Text('Add Interests'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 side: BorderSide(color: AppColors.primary),

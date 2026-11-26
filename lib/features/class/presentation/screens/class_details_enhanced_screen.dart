@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../studio/services/studio_service.dart';
@@ -147,7 +148,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                     itemBuilder: (context, index) {
                       if (images.isNotEmpty && images[index]['image'] != null) {
                          return Image.network(
-                           images[index]['image'],
+                           ApiConstants.resolveMediaUrl(images[index]['image'].toString()),
                            fit: BoxFit.cover,
                            errorBuilder: (context, error, stackTrace) => Container(
                              color: Colors.grey[300],
@@ -367,7 +368,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                             if (instructorImage != null && instructorImage.isNotEmpty)
                               CircleAvatar(
                                 radius: 24,
-                                backgroundImage: NetworkImage(instructorImage),
+                                backgroundImage: NetworkImage(ApiConstants.resolveMediaUrl(instructorImage)),
                                 backgroundColor: Colors.grey[300],
                               )
                             else
@@ -477,7 +478,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                                     AppRoutes.reservation, 
                                     arguments: widget.classId,
                                   );
-                                  if (res == true || mounted) {
+                                  if (res == true && mounted) {
                                     setState(() {
                                       _isBooked = true;
                                     });

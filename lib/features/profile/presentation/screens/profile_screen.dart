@@ -162,7 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Expanded(
                       child: _StatCard(
-                        value: '0', // TODO: Add API for attended classes
+                        value: (_profileData?['attended_classes'] ?? '0').toString(),
                         label: 'Classes',
                         icon: Icons.fitness_center,
                       ),
@@ -178,7 +178,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _StatCard(
-                        value: '0.0', // TODO: Add API for average rating
+                        value: (_profileData?['avg_rating'] ?? '0.0').toString(),
                         label: 'Avg Rating',
                         icon: Icons.star,
                       ),
@@ -396,7 +396,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       icon: Icons.headset_mic_outlined,
                       title: 'Contact Support',
                       onTap: () {
-                        Navigator.pushNamed(context, AppRoutes.helpSupport);
+                        Navigator.pushNamed(context, AppRoutes.contactSupport);
                       },
                     ),
                     const Divider(height: 1, color: Color(0xFFE2E8F0)),

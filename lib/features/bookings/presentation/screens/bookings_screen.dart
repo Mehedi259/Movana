@@ -183,25 +183,46 @@ class _BookingsScreenState extends State<BookingsScreen> {
         if (index == list.length) return const SizedBox(height: 100);
         final item = list[index];
         final studioClass = item['studio_class'] ?? {};
-        final studio = studioClass['studio'] ?? {};
-        
+        final studio = item['studio'] ?? (studioClass['studio'] is Map ? studioClass['studio'] : {});
+        final rawStatus = (item['status'] ?? item['computed_status'] ?? 'confirmed').toString().toLowerCase();
+        final displayStatus = rawStatus == 'completed'
+            ? 'Completed'
+            : rawStatus == 'cancelled'
+                ? 'Cancelled'
+                : 'Confirmed';
+        final creditsCount = item['credits_used'] ?? studioClass['price'] ?? studioClass['credit_cost'] ?? 0;
+        final studioAddr = studio['full_address'] ?? studioClass['location'] ?? studio['location'] ?? 'Quito, Ecuador';
+        final startTime = (studioClass['start_time'] ?? '').toString();
+        final formattedTime = startTime.length >= 5 ? startTime.substring(0, 5) : (startTime.isEmpty ? 'TBA' : startTime);
+
         return _BookingCard(
           id: item['id'] ?? 0,
           classId: studioClass['id'] ?? 0,
-          className: studioClass['name'] ?? 'Class Name',
-          studioName: studio['name'] ?? 'Studio Name',
-          date: studioClass['date'] ?? 'Date',
-          time: studioClass['start_time'] != null 
-              ? '${studioClass['start_time']} - ${studioClass['end_time'] ?? ''}' 
-              : 'Time',
-          instructor: studioClass['instructor_name'] ?? 'Instructor',
-          location: studio['location'] ?? 'Location',
-          credits: '${studioClass['credit_cost'] ?? 0} credits',
-          status: item['computed_status'] == 'completed' 
-              ? 'Completed' 
-              : item['computed_status'] == 'cancelled' ? 'Cancelled' : 'Confirmed',
+          className: studioClass['name']?.toString() ?? 'Class',
+          studioName: studio['name']?.toString() ?? studioClass['studio_name']?.toString() ?? 'Movana Studio',
+          date: studioClass['date']?.toString() ?? 'TBA',
+          time: formattedTime,
+          instructor: studioClass['instructor_name']?.toString() ?? 'Instructor',
+          location: studioAddr.toString(),
+          credits: '$creditsCount credits',
+          status: displayStatus,
           showCancel: showCancel,
           onCancel: () => _cancelBooking(item['id']),
+          onReview: displayStatus == 'Completed'
+              ? () async {
+                  await Navigator.pushNamed(
+                    context,
+                    '/review',
+                    arguments: {
+                      'classId': studioClass['id'],
+                      'className': studioClass['name']?.toString() ?? 'Class',
+                      'studioName': studio['name']?.toString() ?? 'Movana Studio',
+                      'instructor': studioClass['instructor_name']?.toString() ?? 'Instructor',
+                      'date': studioClass['date']?.toString() ?? '',
+                    },
+                  );
+                }
+              : null,
         );
       },
     );
@@ -264,6 +285,7 @@ class _BookingCard extends StatelessWidget {
   final String status;
   final bool showCancel;
   final VoidCallback? onCancel;
+  final VoidCallback? onReview;
 
   const _BookingCard({
     required this.id,
@@ -278,6 +300,7 @@ class _BookingCard extends StatelessWidget {
     required this.status,
     this.showCancel = false,
     this.onCancel,
+    this.onReview,
   });
 
   @override
@@ -580,6 +603,20 @@ class _BookingCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onReview != null)
+                  GestureDetector(
+                    onTap: onReview,
+                    child: const Text(
+                      'Leave Review ★',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF0F5238),
+                        fontSize: 13,
+                        fontFamily: 'Lexend',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 if (showCancel)
                   GestureDetector(
                     onTap: onCancel,

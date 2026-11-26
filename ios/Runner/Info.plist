@@ -35,6 +35,10 @@
 	<string>This app needs access to location when open to show studios near you.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>This app needs access to location when in the background to show studios near you.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>This app needs access to your photo library to update your profile photo or attach support screenshots.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs access to your camera to take a profile photo or support screenshot.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

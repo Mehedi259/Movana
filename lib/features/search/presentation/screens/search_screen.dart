@@ -112,7 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // Type Filter
     if (_selectedType != 'All') {
       categoryFiltered = categoryFiltered.where((item) {
-        final isClass = item['credit_cost'] != null || item['studio'] != null;
+        final isClass = item['price'] != null || item['credit_cost'] != null || item['studio'] != null;
         if (_selectedType == 'Class') return isClass;
         if (_selectedType == 'Studio') return !isClass;
         return true;
@@ -121,8 +121,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
     // Credit Filter
     categoryFiltered = categoryFiltered.where((item) {
-      if (item['credit_cost'] != null) {
-        final cost = (item['credit_cost'] as num).toDouble();
+      final rawCredit = item['price'] ?? item['credit_cost'];
+      if (rawCredit != null) {
+        final cost = double.tryParse(rawCredit.toString()) ?? 0;
         if (cost > _maxCredits) return false;
       }
       return true;
@@ -442,27 +443,40 @@ class _SearchScreenState extends State<SearchScreen> {
                       }
                       
                       final item = filteredResults[index - 1];
-                      final studioName = (item['studio'] is Map) 
-                          ? (item['studio']['name'] ?? 'Studio') 
-                          : (item['studio_name'] ?? 'Studio');
-                      final location = (item['studio'] is Map) 
-                          ? (item['studio']['location'] ?? 'Location') 
-                          : (item['location'] ?? 'Location');
-                      
+                      final isClass = item['price'] != null || item['credit_cost'] != null || item['studio'] != null;
+                      final studioName = isClass
+                          ? ((item['studio'] is Map)
+                              ? (item['studio']['name'] ?? 'Studio')
+                              : (item['studio_name'] ?? 'Movana Studio'))
+                          : (item['primary_category'] ?? item['category'] ?? 'Wellness Studio');
+                      final location = isClass
+                          ? ((item['studio'] is Map)
+                              ? (item['studio']['full_address'] ?? item['studio']['location'] ?? 'Quito')
+                              : (item['studio_address'] ?? item['location'] ?? 'Quito'))
+                          : (item['full_address'] ?? item['location'] ?? 'Quito, Ecuador');
+                      final creditsVal = isClass
+                          ? (item['price'] ?? item['credit_cost'] ?? 0)
+                          : '${item['start_credit'] ?? 1}-${item['end_credit'] ?? 5}';
+                      final ratingVal = double.tryParse(
+                            (item['overall_rating'] ?? item['average_rating'] ?? 4.8).toString(),
+                          ) ??
+                          4.8;
+                      final revCount = int.tryParse((item['review_count'] ?? 0).toString()) ?? 0;
+
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: _SearchResultCard(
                           name: item['name'] ?? 'Class Name',
                           category: studioName.toString(),
-                          rating: 4.8,
-                          reviews: 120,
+                          rating: ratingVal == 0 ? 4.9 : ratingVal,
+                          reviews: revCount,
                           distance: location.toString(),
-                          credits: '${item['credit_cost'] ?? item['start_credit'] ?? 0} Credits',
+                          credits: '$creditsVal Credits',
                           networkImage: item['image'] ?? item['cover_photo'] ?? (item['images'] != null && (item['images'] as List).isNotEmpty ? item['images'][0]['image'] : null),
                           onTap: () {
                             Navigator.pushNamed(
-                              context, 
-                              AppRoutes.classDetails,
+                              context,
+                              isClass ? AppRoutes.classDetails : AppRoutes.studioDetails,
                               arguments: item['id'],
                             );
                           },

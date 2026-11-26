@@ -60,7 +60,7 @@ class AppRouter {
       case AppRoutes.verification:
         return MaterialPageRoute(builder: (_) => const VerificationScreen(), settings: settings);
       case AppRoutes.resetPassword:
-        return MaterialPageRoute(builder: (_) => const ResetPasswordScreen());
+        return MaterialPageRoute(builder: (_) => const ResetPasswordScreen(), settings: settings);
       case AppRoutes.resetPasswordSuccess:
         return MaterialPageRoute(builder: (_) => const ResetPasswordSuccessScreen());
       
@@ -99,7 +99,7 @@ class AppRouter {
       case AppRoutes.specialOffer:
         return MaterialPageRoute(builder: (_) => const SpecialOfferScreen());
       case AppRoutes.offerClaimed:
-        return MaterialPageRoute(builder: (_) => const OfferClaimedScreen());
+        return MaterialPageRoute(builder: (_) => const OfferClaimedScreen(), settings: settings);
       
       // Support & Settings Routes
       case AppRoutes.faq:
@@ -121,9 +121,9 @@ class AppRouter {
       
       // Additional Routes
       case AppRoutes.review:
-        return MaterialPageRoute(builder: (_) => const ReviewScreen());
+        return MaterialPageRoute(builder: (_) => const ReviewScreen(), settings: settings);
       case AppRoutes.bookingDetails:
-        return MaterialPageRoute(builder: (_) => const BookingDetailsScreen());
+        return MaterialPageRoute(builder: (_) => const BookingDetailsScreen(), settings: settings);
       case AppRoutes.classSchedule:
         return MaterialPageRoute(builder: (_) => const ClassScheduleScreen());
       case AppRoutes.favoriteClasses:

@@ -28,16 +28,13 @@ class AuthService {
       );
 
       return _processResponse(response);
-    } catch (e, stackTrace) {
-      print('API Error: $e');
-      if (e.toString().startsWith('Exception: ')) {
-        rethrow;
-      }
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
     }
   }
 
-  /// Verify OTP
+  /// Verify Signup OTP
   static Future<Map<String, dynamic>> verifyOtp({
     required String email,
     required String otp,
@@ -53,11 +50,23 @@ class AuthService {
       );
 
       return _processResponse(response);
-    } catch (e, stackTrace) {
-      print('API Error: $e');
-      if (e.toString().startsWith('Exception: ')) {
-        rethrow;
-      }
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
+      throw Exception('Failed to connect to server.');
+    }
+  }
+
+  /// Resend Signup OTP
+  static Future<Map<String, dynamic>> resendOtp(String email) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.resendOtp),
+        headers: _headers,
+        body: json.encode({"email": email}),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
     }
   }
@@ -78,8 +87,7 @@ class AuthService {
       );
 
       final data = _processResponse(response);
-      
-      // Save token if successful
+
       if (data.containsKey('access')) {
         await SharedPrefsHelper.saveTokens(
           access: data['access'],
@@ -87,16 +95,13 @@ class AuthService {
         );
       }
       return data;
-    } catch (e, stackTrace) {
-      print('API Error: $e');
-      if (e.toString().startsWith('Exception: ')) {
-        rethrow;
-      }
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
     }
   }
 
-  /// Forgot Password - Send Email
+  /// Forgot Password - Send OTP Email
   static Future<Map<String, dynamic>> forgotPassword(String email) async {
     try {
       final response = await http.post(
@@ -105,34 +110,70 @@ class AuthService {
         body: json.encode({"email": email}),
       );
       return _processResponse(response);
-    } catch (e, stackTrace) {
-      print('API Error: $e');
-      if (e.toString().startsWith('Exception: ')) {
-        rethrow;
-      }
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
     }
   }
-  
+
+  /// Verify Password Reset OTP -> returns {'reset_token': '...'}
+  static Future<Map<String, dynamic>> verifyResetPasswordOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.resetPasswordOtp),
+        headers: _headers,
+        body: json.encode({
+          "email": email,
+          "otp": otp,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
+      throw Exception('Failed to connect to server.');
+    }
+  }
+
+  /// Complete Password Reset with reset_token
+  static Future<Map<String, dynamic>> setNewPassword({
+    required String resetToken,
+    required String newPassword,
+    required String confirmNewPassword,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.resetNewPassword),
+        headers: _headers,
+        body: json.encode({
+          "reset_token": resetToken,
+          "new_password": newPassword,
+          "new_password2": confirmNewPassword,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      if (e.toString().startsWith('Exception: ')) rethrow;
+      throw Exception('Failed to connect to server.');
+    }
+  }
+
   /// Helper to process HTTP responses
   static Map<String, dynamic> _processResponse(http.Response response) {
-    print('API Request: ${response.request?.method} ${response.request?.url}');
-    print('API Response Status: ${response.statusCode}');
-    print('API Response Body: ${response.body}');
-
     if (response.body.isEmpty) {
-       if (response.statusCode >= 200 && response.statusCode < 300) {
-         return {'message': 'Success'};
-       }
-       throw Exception('Error: ${response.statusCode}');
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return {'message': 'Success'};
+      }
+      throw Exception('Error: ${response.statusCode}');
     }
-    
-    final decoded = json.decode(response.body);
-    
+
+    final decoded = json.decode(utf8.decode(response.bodyBytes));
+
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return decoded is Map ? decoded as Map<String, dynamic> : {'data': decoded};
     } else {
-      // Try to extract a meaningful error message
       String errorMsg = 'An error occurred';
       if (decoded is Map) {
         if (decoded.containsKey('errors') && decoded['errors'] is Map) {
@@ -142,12 +183,14 @@ class AuthService {
           } else {
             errorMsg = errors.values.first.toString();
           }
+        } else if (decoded.containsKey('non_field_errors')) {
+          errorMsg = (decoded['non_field_errors'] as List).join('\n');
         } else if (decoded.containsKey('detail')) {
-          errorMsg = decoded['detail'];
+          errorMsg = decoded['detail'].toString();
         } else if (decoded.containsKey('message')) {
-          errorMsg = decoded['message'];
+          errorMsg = decoded['message'].toString();
         } else {
-          errorMsg = decoded.toString();
+          errorMsg = decoded.values.first.toString();
         }
       }
       throw Exception(errorMsg);

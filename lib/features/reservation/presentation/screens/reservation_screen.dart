@@ -113,7 +113,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
     }
     final timeStr = '${formatTime(startTimeStr)} - ${formatTime(endTimeStr)}';
 
-    final classCost = (classData['credits_required'] ?? 2).toInt();
+    final classCost = (double.tryParse((classData['price'] ?? classData['credits_required'] ?? 2).toString()) ?? 2).toInt();
     final userBalance = (creditData['total_available'] ?? 0).toInt();
     final balanceAfter = userBalance - classCost;
     
@@ -281,7 +281,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                 borderRadius: BorderRadius.circular(12),
                                 child: imageUrl != null 
                                   ? Image.network(
-                                      ApiConstants.baseUrl.replaceAll('/api/v1', '') + imageUrl,
+                                      ApiConstants.resolveMediaUrl(imageUrl),
                                       width: 60,
                                       height: 60,
                                       fit: BoxFit.cover,

@@ -2,9 +2,55 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../shared/widgets/custom_button.dart';
+import '../../services/profile_service.dart';
 
-class SpecialOfferScreen extends StatelessWidget {
+class SpecialOfferScreen extends StatefulWidget {
   const SpecialOfferScreen({super.key});
+
+  @override
+  State<SpecialOfferScreen> createState() => _SpecialOfferScreenState();
+}
+
+class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
+  bool _isClaiming = false;
+
+  Future<void> _claimTrial() async {
+    setState(() => _isClaiming = true);
+    try {
+      final plans = await ProfileService.getPlans();
+      int targetPlanId = 2;
+      if (plans.isNotEmpty) {
+        final pro = plans.firstWhere(
+          (p) => (p['slug'] ?? '').toString().toLowerCase() == 'pro',
+          orElse: () => plans.first,
+        );
+        targetPlanId = pro['id'] ?? targetPlanId;
+      }
+
+      final res = await ProfileService.subscribeToPlan(
+        targetPlanId,
+        useFreeTrial: true,
+      );
+      if (mounted) {
+        setState(() => _isClaiming = false);
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.offerClaimed,
+          arguments: res['subscription'],
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isClaiming = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,32 +63,21 @@ class SpecialOfferScreen extends StatelessWidget {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Gym Image
             Container(
               height: 250,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: Colors.grey[300],
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
               ),
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
-                child: Image.network(
-                  'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+                child: Image.asset(
+                  'assets/FitForseGym.png',
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Center(
-                      child: Icon(
-                        Icons.fitness_center,
-                        size: 80,
-                        color: Colors.grey[400],
-                      ),
-                    );
-                  },
+                  errorBuilder: (context, error, stackTrace) => Center(
+                    child: Icon(Icons.fitness_center, size: 80, color: Colors.grey[400]),
+                  ),
                 ),
               ),
             ),
@@ -51,30 +86,20 @@ class SpecialOfferScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
                   const Text(
-                    'Your First Month is on Us 🎉',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    'Your First Month is on Us',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  // Description
                   Text(
-                    'Experience the full power of MOVANA Pro for \$0. Unlock 80 credits and premium studios.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: AppColors.textSecondary,
-                      height: 1.5,
-                    ),
+                    'Experience the full power of MOVANA Pro for \$0 today and unlock credits across top studios.',
+                    style: TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 24),
-                  // Pricing Card
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppColors.success.withOpacity(0.1),
+                      color: AppColors.success.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
@@ -95,18 +120,12 @@ class SpecialOfferScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               const Text(
                                 '\$0',
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_forward,
-                          color: AppColors.textSecondary,
-                        ),
+                        Icon(Icons.arrow_forward, color: AppColors.textSecondary),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -123,11 +142,8 @@ class SpecialOfferScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                '\$49/mo',
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                'Standard rate',
+                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -135,45 +151,17 @@ class SpecialOfferScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 28),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Full monthly credits to book studios'),
+                  const SizedBox(height: 14),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Cancel anytime from Plans & Credits'),
+                  const SizedBox(height: 14),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Access Quito & Ecuador partner studios'),
                   const SizedBox(height: 32),
-                  // Benefits
-                  _BenefitRow(
-                    icon: Icons.check_circle,
-                    text: '80 credits to book any studio',
-                  ),
-                  const SizedBox(height: 16),
-                  _BenefitRow(
-                    icon: Icons.check_circle,
-                    text: 'Priority booking for popular classes',
-                  ),
-                  const SizedBox(height: 16),
-                  _BenefitRow(
-                    icon: Icons.check_circle,
-                    text: 'Unlimited access to spa & sauna',
-                  ),
-                  const SizedBox(height: 16),
-                  _BenefitRow(
-                    icon: Icons.check_circle,
-                    text: 'Cancel anytime with no commitment',
-                  ),
-                  const SizedBox(height: 40),
-                  // Claim Button
                   CustomButton(
-                    text: 'Claim My Free Month',
-                    onPressed: () {
-                      Navigator.pushNamed(context, AppRoutes.home);
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  // Terms
-                  Text(
-                    'By claiming this offer, you agree to our terms and conditions. Your subscription will automatically renew at \$49/month after the free trial period unless cancelled.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
+                    text: 'Claim Free Trial',
+                    onPressed: _claimTrial,
+                    isLoading: _isClaiming,
                   ),
                 ],
               ),
@@ -188,28 +176,15 @@ class SpecialOfferScreen extends StatelessWidget {
 class _BenefitRow extends StatelessWidget {
   final IconData icon;
   final String text;
-
-  const _BenefitRow({
-    required this.icon,
-    required this.text,
-  });
+  const _BenefitRow({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: AppColors.success, size: 24),
+        Icon(icon, color: AppColors.primary, size: 22),
         const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 16,
-              height: 1.5,
-            ),
-          ),
-        ),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 15))),
       ],
     );
   }

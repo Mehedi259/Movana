@@ -487,9 +487,9 @@ class _ClassCard extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: imagePath.startsWith('http')
+                          child: (imagePath.startsWith('http') || imagePath.startsWith('/'))
                               ? Image.network(
-                                  imagePath,
+                                  imagePath.startsWith('http') ? imagePath : 'https://api.movana.ec$imagePath',
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, error, stackTrace) => Image.asset(
                                     'assets/Morning.png',

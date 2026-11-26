@@ -127,7 +127,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Number',
-                  hintText: '+1 (500) 000-0000',
+                  hintText: '+593 99 000 0000',
                 ),
               ),
               const SizedBox(height: 20),

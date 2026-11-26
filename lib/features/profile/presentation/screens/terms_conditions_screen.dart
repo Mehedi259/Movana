@@ -138,30 +138,29 @@ Upon termination:
             content: '''Any disputes arising from these terms or your use of our services shall be resolved through:
 
 1. Good faith negotiation between parties
-2. Binding arbitration if negotiation fails
-3. Arbitration conducted in San Francisco, CA
-4. Governed by California law
+2. Competent courts or arbitration centers in Quito, República del Ecuador
+3. Governed by the laws of the República del Ecuador
 
-You waive the right to participate in class action lawsuits. Each party bears its own costs unless otherwise awarded by the arbitrator.''',
+MOVANA GROUP S.A. (RUC: 1792769507001) administers the Movana.ec platform.''',
           ),
           SizedBox(height: 12),
           _ExpandableSection(
             title: '10. General Provisions',
-            content: '''Governing Law: These terms are governed by California law.
+            content: '''Governing Law: These terms are governed by the laws of the República del Ecuador.
 
 Severability: If any provision is found invalid, the remaining provisions remain in effect.
 
-Entire Agreement: These terms constitute the entire agreement between you and Movana.
+Entire Agreement: These terms constitute the entire agreement between you and MOVANA GROUP S.A.
 
 No Waiver: Our failure to enforce any right does not waive that right.
 
 Assignment: You may not assign these terms. We may assign them without notice.
 
-Contact: For questions about these terms, contact legal@movana.com''',
+Contact: For questions about these terms, contact admin@movana.ec''',
           ),
           SizedBox(height: 24),
           Text(
-            'Last Updated: May 9, 2026',
+            'Last Updated: October 30, 2026',
             style: TextStyle(
               color: Colors.grey,
               fontSize: 12,

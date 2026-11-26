@@ -132,7 +132,7 @@ class _StudioDetailsEnhancedScreenState extends State<StudioDetailsEnhancedScree
                             Icon(Icons.trending_up, color: AppColors.success, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              '1,000+ bookings this week',
+                              'Live schedule on Movana',
                               style: TextStyle(
                                 color: AppColors.success,
                                 fontWeight: FontWeight.w600,
@@ -195,15 +195,17 @@ class _StudioDetailsEnhancedScreenState extends State<StudioDetailsEnhancedScree
                           scrollDirection: Axis.horizontal,
                           itemCount: 7,
                           itemBuilder: (context, index) {
-                            final days = ['TODAY', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-                            final dates = ['15', '16', '17', '18', '19', '20', '21'];
+                            final d = DateTime.now().add(Duration(days: index));
+                            const wk = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+                            final label = index == 0 ? 'TODAY' : wk[d.weekday - 1];
+                            final dateNum = '${d.day}';
                             final isSelected = index == 0;
                             return Padding(
                               padding: const EdgeInsets.only(right: 12),
                               child: Column(
                                 children: [
                                   Text(
-                                    days[index],
+                                    label,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: isSelected ? AppColors.primary : AppColors.textSecondary,
@@ -223,7 +225,7 @@ class _StudioDetailsEnhancedScreenState extends State<StudioDetailsEnhancedScree
                                     ),
                                     child: Center(
                                       child: Text(
-                                        dates[index],
+                                        dateNum,
                                         style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
@@ -323,7 +325,7 @@ class _StudioDetailsEnhancedScreenState extends State<StudioDetailsEnhancedScree
                                 ),
                               ),
                               Text(
-                                'Based on 30k+ ratings',
+                                'Verified Movana reviews',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
                                   fontSize: 12,

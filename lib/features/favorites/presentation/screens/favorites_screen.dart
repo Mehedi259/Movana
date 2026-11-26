@@ -154,13 +154,16 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _FavoriteStudioCard(
             name: studio['name'] ?? 'Studio',
-            categories: [(studio['category'] ?? 'General').toString()],
+            categories: [(studio['primary_category'] ?? studio['category'] ?? 'Wellness').toString()],
             distance: '',
-            location: studio['location'] ?? 'Location',
-            rating: 4.9,
-            reviews: 100,
+            location: (studio['full_address'] ?? studio['location'] ?? studio['city'] ?? 'Quito, Ecuador').toString(),
+            rating: double.tryParse('${studio['average_rating'] ?? 0}') ?? 0.0,
+            reviews: int.tryParse('${studio['review_count'] ?? 0}') ?? 0,
             imagePath: 'assets/ZenFlowStudio.png',
-            networkImage: studio['cover_photo'],
+            networkImage: studio['cover_photo'] ??
+                ((studio['images'] is List && (studio['images'] as List).isNotEmpty)
+                    ? studio['images'][0]['image']?.toString()
+                    : null),
             onTap: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studio['id']),
             onToggleFavorite: () => _toggleFavoriteStudio(studio['id']),
           ),
@@ -189,8 +192,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ? (cls['studio']['name'] ?? 'Studio') 
             : (cls['studio_name'] ?? 'Studio');
         final location = (cls['studio'] is Map) 
-            ? (cls['studio']['location'] ?? 'Location') 
-            : (cls['location'] ?? 'Location');
+            ? (cls['studio']['full_address'] ?? cls['studio']['location'] ?? 'Quito, Ecuador') 
+            : (cls['studio_address'] ?? cls['location'] ?? 'Quito, Ecuador');
             
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -199,10 +202,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             categories: [studioName.toString()],
             distance: '',
             location: location.toString(),
-            rating: 4.8,
-            reviews: 80,
+            rating: double.tryParse('${cls['average_rating'] ?? cls['rating'] ?? 0}') ?? 0.0,
+            reviews: int.tryParse('${cls['review_count'] ?? 0}') ?? 0,
             imagePath: 'assets/FitForseGym.png',
-            networkImage: cls['image'],
+            networkImage: cls['image'] ??
+                ((cls['images'] is List && (cls['images'] as List).isNotEmpty)
+                    ? cls['images'][0]['image']?.toString()
+                    : null),
             onTap: () => Navigator.pushNamed(context, AppRoutes.classDetails, arguments: cls['id']),
             onToggleFavorite: () => _toggleFavoriteClass(cls['id']),
           ),

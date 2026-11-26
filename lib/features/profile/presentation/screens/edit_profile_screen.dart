@@ -13,12 +13,12 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
-  final _phoneController = TextEditingController(text: '555-0198');
-  final _dobController = TextEditingController(text: '10/12/1992');
-  final _locationController = TextEditingController(text: 'San Francisco, CA');
+  final _phoneController = TextEditingController();
+  final _dobController = TextEditingController();
+  final _locationController = TextEditingController(text: 'Quito, Ecuador');
   
   String _selectedGender = 'Male';
-  String _selectedCountryCode = '+1';
+  String _selectedCountryCode = '+593';
   bool _isLoading = true;
   bool _isSaving = false;
   File? _imageFile;
@@ -52,8 +52,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                _dobController.text = data['date_of_birth'].toString();
             }
           }
-          if (data['gender'] != null) _selectedGender = data['gender'].toString();
-          if (data['location'] != null) _locationController.text = data['location'].toString();
+          if (data['gender'] != null && data['gender'].toString().trim().isNotEmpty) {
+            _selectedGender = data['gender'].toString();
+          }
+          if (data['location'] != null && data['location'].toString().trim().isNotEmpty) {
+            _locationController.text = data['location'].toString();
+          }
           
           _isLoading = false;
         });
@@ -403,7 +407,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               size: 20,
                               color: Color(0xFF64748B),
                             ),
-                            items: ['+1', '+44', '+880', '+91', '+971'].map((String code) {
+                            items: ['+593', '+1', '+44', '+57', '+51', '+34', '+880'].map((String code) {
                               return DropdownMenuItem<String>(
                                 value: code,
                                 child: Row(
@@ -614,7 +618,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   TextField(
                     controller: _locationController,
                     decoration: InputDecoration(
-                      hintText: 'San Francisco, CA',
+                      hintText: 'Quito, Ecuador',
                       hintStyle: const TextStyle(
                         color: Color(0xFF94A3B8),
                         fontFamily: 'Inter',

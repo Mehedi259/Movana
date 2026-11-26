@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../reservation/services/booking_service.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key});
@@ -10,6 +11,7 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   int _rating = 0;
+  bool _isSubmitting = false;
   final Set<String> _selectedTags = {};
   final TextEditingController _reviewController = TextEditingController();
 
@@ -29,8 +31,70 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
+  Future<void> _submitReview(int? classId) async {
+    if (_rating <= 0 || _isSubmitting) return;
+    if (classId == null || classId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Missing class reference for this review.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final tagsPrefix = _selectedTags.isNotEmpty
+        ? '[${_selectedTags.join(', ')}] '
+        : '';
+    final fullComment = '$tagsPrefix${_reviewController.text.trim()}'.trim();
+
+    try {
+      await BookingService.submitReview(
+        classId: classId,
+        rating: _rating,
+        comment: fullComment.isEmpty ? 'Rated $_rating stars' : fullComment,
+      );
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Review submitted successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    int? classId;
+    String className = 'Fitness Class';
+    String studioName = 'Movana Studio';
+    String instructor = 'Instructor';
+    String date = '';
+
+    if (args is Map) {
+      classId = int.tryParse(args['classId']?.toString() ?? '');
+      className = args['className']?.toString() ?? className;
+      studioName = args['studioName']?.toString() ?? studioName;
+      instructor = args['instructor']?.toString() ?? instructor;
+      date = args['date']?.toString() ?? '';
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -42,7 +106,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Class Info Card
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -65,16 +128,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Reformer Pilates',
-                          style: TextStyle(
+                        Text(
+                          className,
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Zen Flow Studio • Mar 16',
+                          date.isNotEmpty ? '$studioName • $date' : studioName,
                           style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 14,
@@ -90,7 +153,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Giovanna',
+                              instructor,
                               style: TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 14,
@@ -105,7 +168,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            // Rating Section
             const Text(
               'How was the class?',
               style: TextStyle(
@@ -119,32 +181,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(5, (index) {
                 return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _rating = index + 1;
-                    });
-                  },
+                  onTap: () => setState(() => _rating = index + 1),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Icon(
                       Icons.star,
                       size: 48,
-                      color: index < _rating
-                          ? Colors.amber
-                          : Colors.grey[300],
+                      color: index < _rating ? Colors.amber : Colors.grey[300],
                     ),
                   ),
                 );
               }),
             ),
             const SizedBox(height: 32),
-            // Tags Section
             const Text(
               'What did you enjoy? (optional)',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -163,30 +215,21 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     });
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.primary.withValues(alpha: 0.1)
                           : Colors.white,
                       border: Border.all(
-                        color: isSelected
-                            ? AppColors.primary
-                            : Colors.grey[300]!,
+                        color: isSelected ? AppColors.primary : Colors.grey[300]!,
                       ),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       tag,
                       style: TextStyle(
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.normal,
+                        color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                       ),
                     ),
                   ),
@@ -194,7 +237,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
               }).toList(),
             ),
             const SizedBox(height: 32),
-            // Review Text Field
             TextField(
               controller: _reviewController,
               maxLines: 5,
@@ -216,25 +258,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ),
                 counterText: '${_reviewController.text.length}/300',
               ),
-              onChanged: (value) {
-                setState(() {});
-              },
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 32),
-            // Submit Button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _rating > 0
-                    ? () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Review submitted successfully!'),
-                            backgroundColor: Colors.green,
-                          ),
-                        );
-                        Navigator.pop(context);
-                      }
+                onPressed: (_rating > 0 && !_isSubmitting)
+                    ? () => _submitReview(classId)
                     : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -244,13 +275,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                   disabledBackgroundColor: Colors.grey[300],
                 ),
-                child: const Text(
-                  'Submit Review',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Submit Review',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],

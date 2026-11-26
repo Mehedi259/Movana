@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_button.dart';
+import '../../services/profile_service.dart';
 
 class LocationPreferencesScreen extends StatefulWidget {
   const LocationPreferencesScreen({super.key});
@@ -10,10 +15,96 @@ class LocationPreferencesScreen extends StatefulWidget {
 }
 
 class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
-  double _searchRadius = 10;
+  final MapController _mapController = MapController();
+  double _searchRadius = 25;
   bool _usePreciseLocation = true;
-  bool _showNearbyCities = false;
-  final List<String> _preferredCities = ['Los Angeles, CA', 'Austin, TX'];
+  bool _showNearbyCities = true;
+  bool _isSaving = false;
+  String _currentCity = 'Quito, Ecuador';
+  double _lat = -0.180653;
+  double _lng = -78.467838;
+
+  final List<Map<String, dynamic>> _ecuadorCities = [
+    {'name': 'Quito, Ecuador', 'lat': -0.180653, 'lng': -78.467838},
+    {'name': 'Guayaquil, Ecuador', 'lat': -2.170998, 'lng': -79.922359},
+    {'name': 'Cuenca, Ecuador', 'lat': -2.900128, 'lng': -79.005896},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final prefs = await SharedPrefsHelper.getLocationPrefs();
+    try {
+      final profile = await ProfileService.getProfile();
+      if (profile['location'] != null && profile['location'].toString().isNotEmpty) {
+        prefs['city'] = profile['location'].toString();
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _currentCity = prefs['city'];
+        _lat = prefs['lat'];
+        _lng = prefs['lng'];
+        _searchRadius = (prefs['radiusKm'] as double).clamp(1.0, 50.0);
+        _usePreciseLocation = prefs['usePrecise'];
+        _showNearbyCities = prefs['showNearby'];
+      });
+    }
+  }
+
+  Future<void> _useCurrentGps() async {
+    try {
+      bool enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return;
+      LocationPermission perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
+
+      final pos = await Geolocator.getCurrentPosition();
+      if (mounted) {
+        setState(() {
+          _lat = pos.latitude;
+          _lng = pos.longitude;
+        });
+        _mapController.move(LatLng(_lat, _lng), 13.0);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('GPS coordinates updated')),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePreferences() async {
+    setState(() => _isSaving = true);
+    await SharedPrefsHelper.saveLocationPrefs(
+      city: _currentCity,
+      lat: _lat,
+      lng: _lng,
+      radiusKm: _searchRadius,
+      usePrecise: _usePreciseLocation,
+      showNearby: _showNearbyCities,
+    );
+    try {
+      await ProfileService.updateProfile({'location': _currentCity});
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _isSaving = false);
+      Navigator.pop(context, true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Location preferences saved'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +119,6 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Current City
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -44,73 +134,97 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
                         letterSpacing: 1,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         Icon(Icons.location_on, color: AppColors.primary, size: 20),
                         const SizedBox(width: 4),
-                        const Text(
-                          'San Francisco, CA',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Text(
+                          _currentCity,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
                   ],
                 ),
                 OutlinedButton(
-                  onPressed: () {},
-                  child: const Text('Update'),
+                  onPressed: _useCurrentGps,
+                  child: const Text('Use GPS'),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            // Map Placeholder
-            Container(
-              height: 150,
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              children: _ecuadorCities.map((c) {
+                final selected = _currentCity == c['name'];
+                return ChoiceChip(
+                  label: Text(c['name'].toString().split(',').first),
+                  selected: selected,
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(color: selected ? Colors.white : Colors.black87),
+                  onSelected: (_) {
+                    setState(() {
+                      _currentCity = c['name'];
+                      _lat = c['lat'];
+                      _lng = c['lng'];
+                    });
+                    _mapController.move(LatLng(_lat, _lng), 12.5);
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 170,
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.map,
-                  size: 50,
-                  color: Colors.grey[400],
+                child: FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: LatLng(_lat, _lng),
+                    initialZoom: 12.5,
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.movana.app',
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: LatLng(_lat, _lng),
+                          width: 36,
+                          height: 36,
+                          child: Icon(Icons.location_pin, color: AppColors.primary, size: 36),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 32),
-            // Search Radius
+            const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
                   'Search Radius',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppColors.success.withOpacity(0.1),
+                    color: AppColors.success.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '${_searchRadius.toInt()} km',
-                    style: TextStyle(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
             Row(
               children: [
                 const Text('1 km'),
@@ -121,161 +235,37 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
                     max: 50,
                     divisions: 49,
                     activeColor: AppColors.primary,
-                    onChanged: (value) {
-                      setState(() => _searchRadius = value);
-                    },
+                    onChanged: (value) => setState(() => _searchRadius = value),
                   ),
                 ),
                 const Text('50 km'),
               ],
             ),
-            const SizedBox(height: 32),
-            // Use Precise Location
-            _SettingTile(
-              title: 'Use Precise Location',
-              subtitle: 'Allow app to use your exact location',
+            const SizedBox(height: 20),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Use Precise Location', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Allow app to use your GPS location'),
+              activeThumbColor: AppColors.primary,
               value: _usePreciseLocation,
-              onChanged: (value) {
-                setState(() => _usePreciseLocation = value);
-              },
+              onChanged: (v) => setState(() => _usePreciseLocation = v),
             ),
-            const SizedBox(height: 16),
-            // Show Nearby Cities
-            _SettingTile(
-              title: 'Show nearby cities',
-              subtitle: 'Include results just outside your radius',
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show nearby cities', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Include studios slightly outside radius'),
+              activeThumbColor: AppColors.primary,
               value: _showNearbyCities,
-              onChanged: (value) {
-                setState(() => _showNearbyCities = value);
-              },
+              onChanged: (v) => setState(() => _showNearbyCities = v),
             ),
-            const SizedBox(height: 32),
-            // Preferred Cities
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Preferred Cities',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add City'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // City List
-            ..._preferredCities.map((city) => _CityTile(
-              city: city,
-              onRemove: () {
-                setState(() => _preferredCities.remove(city));
-              },
-            )),
-            const SizedBox(height: 40),
-            // Save Button
+            const SizedBox(height: 24),
             CustomButton(
-              text: 'Save Changes',
-              onPressed: () {
-                Navigator.pop(context);
-              },
+              text: 'Save Location Preferences',
+              onPressed: _savePreferences,
+              isLoading: _isSaving,
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SettingTile extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _SettingTile({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          activeColor: AppColors.primary,
-        ),
-      ],
-    );
-  }
-}
-
-class _CityTile extends StatelessWidget {
-  final String city;
-  final VoidCallback onRemove;
-
-  const _CityTile({
-    required this.city,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.location_city),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              city,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: onRemove,
-          ),
-        ],
       ),
     );
   }

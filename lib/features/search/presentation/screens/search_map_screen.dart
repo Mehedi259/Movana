@@ -23,8 +23,8 @@ class _SearchMapScreenState extends State<SearchMapScreen> {
   Position? _currentPosition;
   double _selectedDistance = 20.0;
   
-  // Default to Dhaka
-  final LatLng _defaultLocation = const LatLng(23.779468, 90.404630);
+  // Default to Quito, Ecuador
+  final LatLng _defaultLocation = const LatLng(-0.180653, -78.467838);
   final MapController _mapController = MapController();
 
   @override
@@ -86,7 +86,7 @@ class _SearchMapScreenState extends State<SearchMapScreen> {
     List<dynamic> filtered = _studios;
     if (_selectedTopCategory != 'All') {
       filtered = filtered.where((studio) {
-        final cat = (studio['category'] ?? '').toString().toLowerCase();
+        final cat = (studio['primary_category'] ?? studio['category'] ?? '').toString().toLowerCase();
         return cat.contains(_selectedTopCategory.toLowerCase());
       }).toList();
     }
@@ -368,7 +368,7 @@ class _SearchMapScreenState extends State<SearchMapScreen> {
                       child: Row(
                         children: [
                           Text(
-                            '${_studios.length} studios near you',
+                            '${_filteredStudios.length} studios near you',
                             style: const TextStyle(color: Color(0xFF6B7280), fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                         ],
@@ -392,9 +392,9 @@ class _SearchMapScreenState extends State<SearchMapScreen> {
                                       child: _buildStudioCard(
                                         name: studio['name'] ?? 'Studio Name',
                                         categories: studio['primary_category'] ?? 'Studio • Wellness',
-                                        rating: '4.8',
-                                        reviews: '(120)',
-                                        distance: studio['full_address'] ?? studio['city'] ?? 'Unknown location',
+                                        rating: (studio['average_rating'] ?? 0).toString(),
+                                        reviews: '(${studio['review_count'] ?? 0})',
+                                        distance: studio['full_address'] ?? studio['city'] ?? 'Quito, Ecuador',
                                         imagePath: studio['image'] ?? studio['cover_photo'] ?? (studio['images'] != null && (studio['images'] as List).isNotEmpty ? studio['images'][0]['image'] : null),
                                         isFavorite: studio['is_favorite'] == true,
                                         onTap: () {

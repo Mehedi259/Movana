@@ -17,6 +17,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
   bool _isLoading = false;
+  bool _isResending = false;
 
   @override
   void dispose() {
@@ -29,35 +30,104 @@ class _VerificationScreenState extends State<VerificationScreen> {
     super.dispose();
   }
 
-  Future<void> _handleVerify(String email) async {
+  Future<void> _handleVerify(String email, bool isPasswordReset) async {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter 6 digit code')),
+        const SnackBar(content: Text('Please enter the 6-digit code')),
       );
       return;
     }
 
     setState(() => _isLoading = true);
     try {
-      await AuthService.verifyOtp(email: email, otp: otp);
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);
+      if (isPasswordReset) {
+        final res = await AuthService.verifyResetPasswordOtp(
+          email: email,
+          otp: otp,
+        );
+        final resetToken = res['reset_token']?.toString() ?? '';
+        if (mounted) {
+          setState(() => _isLoading = false);
+          Navigator.pushNamed(
+            context,
+            AppRoutes.resetPassword,
+            arguments: resetToken,
+          );
+        }
+      } else {
+        await AuthService.verifyOtp(email: email, otp: otp);
+        if (mounted) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Account verified! Please sign in.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            AppRoutes.login,
+            (route) => false,
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
 
+  Future<void> _handleResend(String email, bool isPasswordReset) async {
+    if (email.isEmpty || _isResending) return;
+    setState(() => _isResending = true);
+    try {
+      if (isPasswordReset) {
+        await AuthService.forgotPassword(email);
+      } else {
+        await AuthService.resendOtp(email);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('A new code has been sent to your email.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isResending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final email = ModalRoute.of(context)?.settings.arguments as String? ?? '';
+    final args = ModalRoute.of(context)?.settings.arguments;
+    String email = '';
+    bool isPasswordReset = false;
+    if (args is String) {
+      email = args;
+    } else if (args is Map) {
+      email = args['email']?.toString() ?? '';
+      isPasswordReset = args['isPasswordReset'] == true;
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -70,7 +140,6 @@ class _VerificationScreenState extends State<VerificationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Title
               Text(
                 'Verify your Email',
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
@@ -80,13 +149,12 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Please enter 6 digit verification that have been sent to your email address',
+                'Please enter the 6-digit verification code sent to $email',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
               ),
               const SizedBox(height: 40),
-              // OTP Fields
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(
@@ -105,29 +173,29 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              // Resend Code
               Center(
                 child: Column(
                   children: [
                     Text(
-                      "Don't receive code ?",
+                      "Didn't receive code?",
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     TextButton(
-                      onPressed: () {},
+                      onPressed: _isResending
+                          ? null
+                          : () => _handleResend(email, isPasswordReset),
                       child: Text(
-                        'Resend code',
-                        style: TextStyle(color: AppColors.error),
+                        _isResending ? 'Sending...' : 'Resend code',
+                        style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
                 ),
               ),
               const Spacer(),
-              // Verify Button
               CustomButton(
                 text: 'Verify',
-                onPressed: () => _handleVerify(email),
+                onPressed: () => _handleVerify(email, isPasswordReset),
                 isLoading: _isLoading,
               ),
             ],
@@ -152,8 +220,8 @@ class _OTPField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 50,
-      height: 60,
+      width: 48,
+      height: 58,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
