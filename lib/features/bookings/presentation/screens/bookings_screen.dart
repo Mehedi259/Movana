@@ -332,9 +332,13 @@ class _BookingCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD9E6DA),
+                  color: status == 'Cancelled'
+                      ? const Color(0xFFFFDAD6)
+                      : status == 'Completed'
+                          ? const Color(0xFFE2E3DF)
+                          : const Color(0xFFD9E6DA),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -342,8 +346,12 @@ class _BookingCard extends StatelessWidget {
                   children: [
                     Text(
                       status,
-                      style: const TextStyle(
-                        color: Color(0xFF5B675E),
+                      style: TextStyle(
+                        color: status == 'Cancelled'
+                            ? const Color(0xFFBA1A1A)
+                            : status == 'Completed'
+                                ? const Color(0xFF5B675E)
+                                : const Color(0xFF0F5238),
                         fontSize: 12,
                         fontFamily: 'Lexend',
                         fontWeight: FontWeight.w600,
@@ -351,10 +359,18 @@ class _BookingCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
-                      Icons.check_circle,
-                      size: 12,
-                      color: Color(0xFF5B675E),
+                    Icon(
+                      status == 'Cancelled'
+                          ? Icons.cancel
+                          : status == 'Completed'
+                              ? Icons.done_all
+                              : Icons.check_circle,
+                      size: 14,
+                      color: status == 'Cancelled'
+                          ? const Color(0xFFBA1A1A)
+                          : status == 'Completed'
+                              ? const Color(0xFF5B675E)
+                              : const Color(0xFF0F5238),
                     ),
                   ],
                 ),

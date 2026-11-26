@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
@@ -24,6 +23,8 @@ class _SearchScreenState extends State<SearchScreen> {
   
   // Location and Distance Filter
   Position? _currentPosition;
+  double _maxDistance = 10.0;
+  double _maxCredits = 10.0;
   // Type Filter
   String _selectedType = 'All'; // 'All', 'Class', 'Studio'
 
@@ -117,6 +118,33 @@ class _SearchScreenState extends State<SearchScreen> {
         return true;
       }).toList();
     }
+
+    // Credit Filter
+    categoryFiltered = categoryFiltered.where((item) {
+      if (item['credit_cost'] != null) {
+        final cost = (item['credit_cost'] as num).toDouble();
+        if (cost > _maxCredits) return false;
+      }
+      return true;
+    }).toList();
+
+    // Distance Filter
+    if (_currentPosition != null) {
+      categoryFiltered = categoryFiltered.where((item) {
+        if (item['latitude'] != null && item['longitude'] != null) {
+          final lat = (item['latitude'] as num).toDouble();
+          final lng = (item['longitude'] as num).toDouble();
+          final distanceInKm = Geolocator.distanceBetween(
+            _currentPosition!.latitude,
+            _currentPosition!.longitude,
+            lat,
+            lng,
+          ) / 1000.0;
+          if (distanceInKm > _maxDistance) return false;
+        }
+        return true;
+      }).toList();
+    }
     
     return categoryFiltered;
   }
@@ -124,6 +152,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _showFilterBottomSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -136,52 +165,136 @@ class _SearchScreenState extends State<SearchScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Filters',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Filters',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setModalState(() {
+                              _selectedType = 'All';
+                              _selectedCategory = 'All';
+                              _maxCredits = 10.0;
+                              _maxDistance = 10.0;
+                            });
+                            setState(() {
+                              _selectedType = 'All';
+                              _selectedCategory = 'All';
+                              _maxCredits = 10.0;
+                              _maxDistance = 10.0;
+                            });
+                          },
+                          child: const Text('Reset', style: TextStyle(color: AppColors.primary)),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('Type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    children: ['All', 'Class', 'Studio'].map((type) {
-                      final isSelected = _selectedType == type;
-                      return ChoiceChip(
-                        label: Text(type),
-                        selected: isSelected,
-                        selectedColor: AppColors.primary,
-                        labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
-                        onSelected: (selected) {
-                          if (selected) {
-                            setModalState(() => _selectedType = type);
-                            setState(() => _selectedType = type);
-                          }
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    const SizedBox(height: 16),
+                    const Text('Type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      children: ['All', 'Class', 'Studio'].map((type) {
+                        final isSelected = _selectedType == type;
+                        return ChoiceChip(
+                          label: Text(type),
+                          selected: isSelected,
+                          selectedColor: AppColors.primary,
+                          labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
+                          onSelected: (selected) {
+                            if (selected) {
+                              setModalState(() => _selectedType = type);
+                              setState(() => _selectedType = type);
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('Category', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _categories.map((cat) {
+                        final isSelected = _selectedCategory == cat;
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: isSelected,
+                          selectedColor: AppColors.primary,
+                          labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
+                          onSelected: (selected) {
+                            if (selected) {
+                              setModalState(() => _selectedCategory = cat);
+                              setState(() => _selectedCategory = cat);
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Max Credits', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                        Text('${_maxCredits.toInt()} cr', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      ],
+                    ),
+                    Slider(
+                      value: _maxCredits,
+                      min: 1.0,
+                      max: 10.0,
+                      divisions: 9,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) {
+                        setModalState(() => _maxCredits = val);
+                        setState(() => _maxCredits = val);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Max Distance', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                        Text('${_maxDistance.toInt()} km', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      ],
+                    ),
+                    Slider(
+                      value: _maxDistance,
+                      min: 1.0,
+                      max: 50.0,
+                      divisions: 49,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) {
+                        setModalState(() => _maxDistance = val);
+                        setState(() => _maxDistance = val);
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('Show Results', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                       ),
-                      child: const Text('Apply Filters', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
-                  )
-                ],
+                  ],
+                ),
               ),
             );
           }
@@ -492,7 +605,7 @@ class _SearchResultCard extends StatelessWidget {
                     ? Image.network(
                         networkImage!.startsWith('http')
                             ? networkImage!
-                            : 'http://16.170.40.206:8000$networkImage',
+                            : 'https://api.movana.ec$networkImage',
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) => Image.asset(
                           'assets/ZenFlowStudio.png',

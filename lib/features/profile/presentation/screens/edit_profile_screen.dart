@@ -179,7 +179,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             )
                           : _imageUrl != null
                               ? Image.network(
-                                  _imageUrl!.startsWith('http') ? _imageUrl! : 'http://16.170.40.206:8000$_imageUrl',
+                                  _imageUrl!.startsWith('http') ? _imageUrl! : 'https://api.movana.ec$_imageUrl',
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Image.asset('assets/Alex Johnson.png', fit: BoxFit.cover),
                                 )

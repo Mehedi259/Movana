@@ -452,7 +452,7 @@ class _SearchMapScreenState extends State<SearchMapScreen> {
                 color: Colors.grey.shade100,
                 child: (imagePath != null && imagePath.isNotEmpty)
                     ? Image.network(
-                        imagePath.startsWith('http') ? imagePath : 'http://16.170.40.206:8000$imagePath',
+                        imagePath.startsWith('http') ? imagePath : 'https://api.movana.ec$imagePath',
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return Image.asset('assets/ZenFlowStudio.png', fit: BoxFit.cover);

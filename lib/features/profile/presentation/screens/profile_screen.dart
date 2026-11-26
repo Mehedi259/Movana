@@ -87,7 +87,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? Image.network(
                                 _profileData!['image'].toString().startsWith('http') 
                                     ? _profileData!['image'] 
-                                    : 'http://16.170.40.206:8000${_profileData!['image']}',
+                                    : 'https://api.movana.ec${_profileData!['image']}',
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Image.asset('assets/Alex Johnson.png', fit: BoxFit.cover),
                               )

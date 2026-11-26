@@ -24,7 +24,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> initializePlayer() async {
     String url = widget.videoUrl;
     if (!url.startsWith('http')) {
-      url = 'http://16.170.40.206:8000$url';
+      url = 'https://api.movana.ec$url';
     }
     _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(url));
     

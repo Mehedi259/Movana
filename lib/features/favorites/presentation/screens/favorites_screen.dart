@@ -320,7 +320,7 @@ class _FavoriteStudioCardState extends State<_FavoriteStudioCard> {
                     ? Image.network(
                         widget.networkImage!.startsWith('http')
                             ? widget.networkImage!
-                            : 'http://16.170.40.206:8000${widget.networkImage}',
+                            : 'https://api.movana.ec${widget.networkImage}',
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             Image.asset('assets/ZenFlowStudio.png', fit: BoxFit.cover),

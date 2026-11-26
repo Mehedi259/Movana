@@ -1,5 +1,5 @@
 class ApiConstants {
-  static const String baseUrl = 'http://16.170.40.206:8000';
+  static const String baseUrl = 'https://api.movana.ec';
   
   // Auth Endpoints
   static const String register = '$baseUrl/accounts/user/register/';

@@ -19,6 +19,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
   int _currentImageIndex = 0;
   
   bool _isLoading = true;
+  bool _isBooked = false;
   String? _error;
   Map<String, dynamic>? _classData;
 
@@ -468,26 +469,33 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                       ),
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.pushNamed(
-                              context, 
-                              AppRoutes.reservation, 
-                              arguments: widget.classId,
-                            );
-                          },
+                          onPressed: _isBooked
+                              ? null
+                              : () async {
+                                  final res = await Navigator.pushNamed(
+                                    context, 
+                                    AppRoutes.reservation, 
+                                    arguments: widget.classId,
+                                  );
+                                  if (res == true || mounted) {
+                                    setState(() {
+                                      _isBooked = true;
+                                    });
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: _isBooked ? const Color(0xFFE2E3DF) : AppColors.primary,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            'Reserve',
+                          child: Text(
+                            _isBooked ? 'Reserved' : 'Reserve',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: _isBooked ? const Color(0xFF5B675E) : Colors.white,
                             ),
                           ),
                         ),

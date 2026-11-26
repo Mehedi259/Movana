@@ -11,6 +11,7 @@ class ClassDetailsScreen extends StatefulWidget {
 
 class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   bool _isFavorite = false;
+  bool _isReserved = false;
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
@@ -642,23 +643,31 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
               ),
               // Reserve button
               GestureDetector(
-                onTap: () {
-                  Navigator.pushNamed(context, AppRoutes.reservation);
-                },
+                onTap: _isReserved
+                    ? null
+                    : () async {
+                        final res = await Navigator.pushNamed(context, AppRoutes.reservation);
+                        if (res == true || mounted) {
+                          setState(() {
+                            _isReserved = true;
+                          });
+                        }
+                      },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 28,
                     vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
+                    gradient: _isReserved ? null : AppColors.primaryGradient,
+                    color: _isReserved ? const Color(0xFFE2E3DF) : null,
                     borderRadius: BorderRadius.circular(50),
                   ),
-                  child: const Text(
-                    'Reserve',
+                  child: Text(
+                    _isReserved ? 'Reserved' : 'Reserve',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: _isReserved ? const Color(0xFF5B675E) : Colors.white,
                       fontSize: 16,
                       fontFamily: 'Lexend',
                       fontWeight: FontWeight.w600,

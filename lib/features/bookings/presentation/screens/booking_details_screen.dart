@@ -201,7 +201,7 @@ class _BookingCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Icon(
-                      Icons.check_circle,
+                      status.toLowerCase() == 'cancelled' ? Icons.cancel : Icons.check_circle,
                       size: 16,
                       color: statusColor,
                     ),
