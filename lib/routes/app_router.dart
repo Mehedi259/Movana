@@ -22,6 +22,7 @@ import '../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../features/profile/presentation/screens/fitness_interests_screen.dart';
 import '../features/profile/presentation/screens/location_preferences_screen.dart';
 import '../features/profile/presentation/screens/plans_screen.dart';
+import '../features/profile/presentation/screens/payment_methods_screen.dart';
 import '../features/profile/presentation/screens/special_offer_screen.dart';
 import '../features/profile/presentation/screens/offer_claimed_screen.dart';
 import '../features/profile/presentation/screens/faq_screen.dart';
@@ -68,7 +69,8 @@ class AppRouter {
       case AppRoutes.home:
         return MaterialPageRoute(builder: (_) => const HomeScreen());
       case AppRoutes.search:
-        return MaterialPageRoute(builder: (_) => const SearchScreen());
+        final searchArgs = settings.arguments as Map<String, dynamic>?;
+        return MaterialPageRoute(builder: (_) => SearchScreen(initialArgs: searchArgs));
       case AppRoutes.bookings:
         return MaterialPageRoute(builder: (_) => const BookingsScreen());
       case AppRoutes.favorites:
@@ -96,6 +98,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const LocationPreferencesScreen());
       case AppRoutes.plans:
         return MaterialPageRoute(builder: (_) => const PlansScreen());
+      case AppRoutes.paymentMethods:
+        return MaterialPageRoute(builder: (_) => const PaymentMethodsScreen());
       case AppRoutes.specialOffer:
         return MaterialPageRoute(builder: (_) => const SpecialOfferScreen());
       case AppRoutes.offerClaimed:

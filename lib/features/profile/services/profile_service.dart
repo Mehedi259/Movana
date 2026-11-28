@@ -204,10 +204,244 @@ class ProfileService {
     }
   }
 
+  static Future<Map<String, dynamic>> upgradePlan({
+    required int planId,
+    String timing = 'now',
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.upgradePlan),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'plan_id': planId,
+          'timing': timing,
+          'payment_reference': 'movana_upg_${DateTime.now().millisecondsSinceEpoch}',
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
   static Future<Map<String, dynamic>> cancelSubscription() async {
     try {
       final response = await http.post(
         Uri.parse(ApiConstants.cancelSubscription),
+        headers: await _getHeaders(),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Nuvei Ecuador (Paymentez) Payment Methods & Checkout Flows
+  // -------------------------------------------------------------------------
+
+  static Future<Map<String, dynamic>> getNuveiConfig() async {
+    try {
+      final response = await http.get(
+        Uri.parse(ApiConstants.nuveiConfig),
+        headers: await _getHeaders(),
+      );
+      return _processResponse(response);
+    } catch (_) {
+      return {'environment': 'staging', 'iva_rate': 0.15};
+    }
+  }
+
+  static Future<List<dynamic>> getSavedCards() async {
+    try {
+      final response = await http.get(
+        Uri.parse(ApiConstants.paymentCards),
+        headers: await _getHeaders(),
+      );
+      return _processListResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> addCardDirect({
+    required String number,
+    required String holderName,
+    required int expiryMonth,
+    required int expiryYear,
+    required String cvc,
+    bool isDefault = true,
+    bool use3dsApp = false,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.addCardDirect),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'number': number.replaceAll(RegExp(r'\s+'), ''),
+          'holder_name': holderName.trim(),
+          'expiry_month': expiryMonth,
+          'expiry_year': expiryYear,
+          'cvc': cvc.trim(),
+          'is_default': isDefault,
+          'use_3ds_app': use3dsApp,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> deleteSavedCard(String token) async {
+    try {
+      final response = await http.delete(
+        Uri.parse(ApiConstants.deleteCard(token)),
+        headers: await _getHeaders(),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> nuveiSubscribe({
+    required int planId,
+    int? savedCardId,
+    String? cardToken,
+    bool useFreeTrial = false,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.nuveiSubscribe),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'plan_id': planId,
+          'saved_card_id': ?savedCardId,
+          'card_token': ?cardToken,
+          'use_free_trial': useFreeTrial,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> nuveiUpgradePlan({
+    required int planId,
+    required String timing,
+    int? savedCardId,
+    String? cardToken,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.nuveiUpgrade),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'plan_id': planId,
+          'timing': timing,
+          'saved_card_id': ?savedCardId,
+          'card_token': ?cardToken,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> nuveiBuyCredits({
+    required int packId,
+    int? savedCardId,
+    String? cardToken,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.nuveiBuyCredits),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'pack_id': packId,
+          'saved_card_id': ?savedCardId,
+          'card_token': ?cardToken,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> initNuveiLinkToPay({
+    required String orderType,
+    int? planId,
+    int? packId,
+    String upgradeTiming = 'now',
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.nuveiLinkToPayInit),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'order_type': orderType,
+          'plan_id': ?planId,
+          'pack_id': ?packId,
+          'upgrade_timing': upgradeTiming,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> verifyNuveiTransaction({
+    required String transactionId,
+    required String verifyType,
+    required String value,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.nuveiVerify),
+        headers: await _getHeaders(),
+        body: json.encode({
+          'transaction_id': transactionId,
+          'verify_type': verifyType,
+          'value': value,
+        }),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<List<dynamic>> getPaymentTransactions() async {
+    try {
+      final response = await http.get(
+        Uri.parse(ApiConstants.paymentTransactions),
+        headers: await _getHeaders(),
+      );
+      return _processListResponse(response);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> getTransactionStatus(String devReference) async {
+    try {
+      final response = await http.get(
+        Uri.parse(ApiConstants.paymentTxStatus(devReference)),
         headers: await _getHeaders(),
       );
       return _processResponse(response);

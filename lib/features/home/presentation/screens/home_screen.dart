@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
+import '../../../favorites/services/favorites_service.dart';
 import '../../../profile/services/profile_service.dart';
 import '../../services/home_service.dart';
-import '../../../../core/constants/api_constants.dart';
-import '../../../../core/utils/shared_prefs_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,761 +18,696 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
-  String _userName = 'User';
-  String _credits = '0';
-  String _location = 'Quito, Ecuador';
+  String? _error;
+
+  MovanaCity _selectedCity = ecuadorCities.first;
+  Map<String, dynamic> _profile = {};
+  Map<String, dynamic> _creditStatus = {};
   List<dynamic> _classes = [];
   List<dynamic> _studios = [];
+
+  static const List<Map<String, dynamic>> _categories = [
+    {'label': 'Pilates', 'icon': Icons.self_improvement_rounded},
+    {'label': 'Fisioterapia', 'icon': Icons.healing_rounded},
+    {'label': 'Spa & Facial', 'icon': Icons.spa_rounded},
+    {'label': 'Masajes', 'icon': Icons.hot_tub_rounded},
+    {'label': 'Yoga', 'icon': Icons.accessibility_new_rounded},
+    {'label': 'Gym', 'icon': Icons.fitness_center_rounded},
+    {'label': 'Cycling', 'icon': Icons.directions_bike_rounded},
+    {'label': 'Boxing', 'icon': Icons.sports_mma_rounded},
+    {'label': 'Dance', 'icon': Icons.music_note_rounded},
+    {'label': 'Bootcamp', 'icon': Icons.flash_on_rounded},
+    {'label': 'Strength', 'icon': Icons.sports_gymnastics_rounded},
+    {'label': 'Recovery', 'icon': Icons.water_drop_rounded},
+  ];
 
   @override
   void initState() {
     super.initState();
-    _fetchData();
+    _initHome();
   }
 
-  Future<void> _fetchData() async {
+  Future<void> _initHome() async {
+    final locPrefs = await SharedPrefsHelper.getLocationPrefs();
+    _selectedCity = matchEcuadorCity(locPrefs['city']?.toString());
+    await _loadData();
+  }
+
+  Future<void> _loadData() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
-      final locPrefsFuture = SharedPrefsHelper.getLocationPrefs();
-      final profileFuture = ProfileService.getProfile();
-      final creditsFuture = HomeService.getCreditStatus().catchError((_) => <String, dynamic>{});
-      final classesFuture = HomeService.getClasses().catchError((_) => <dynamic>[]);
-      final studiosFuture = HomeService.getStudios().catchError((_) => <dynamic>[]);
+      final results = await Future.wait([
+        ProfileService.getProfile().catchError((_) => <String, dynamic>{}),
+        HomeService.getCreditStatus().catchError((_) => <String, dynamic>{}),
+        HomeService.getClasses().catchError((_) => <dynamic>[]),
+        HomeService.getStudios(
+          lat: _selectedCity.lat,
+          lng: _selectedCity.lng,
+        ).catchError((_) => <dynamic>[]),
+      ]);
 
-      final results = await Future.wait([profileFuture, creditsFuture, classesFuture, studiosFuture, locPrefsFuture]);
+      if (!mounted) return;
+      final studios = List<dynamic>.from(results[3] as List<dynamic>);
+      // Sort city-matching partners first, then `is_new == true`, then rating
+      final cityLower = _selectedCity.name.toLowerCase();
+      studios.sort((a, b) {
+        final aAddr = '${a['full_address'] ?? ''}'.toLowerCase();
+        final bAddr = '${b['full_address'] ?? ''}'.toLowerCase();
+        final aCity = aAddr.contains(cityLower) ? 0 : 1;
+        final bCity = bAddr.contains(cityLower) ? 0 : 1;
+        if (aCity != bCity) return aCity.compareTo(bCity);
+        final aNew = a['is_new'] == true ? 0 : 1;
+        final bNew = b['is_new'] == true ? 0 : 1;
+        if (aNew != bNew) return aNew.compareTo(bNew);
+        final aDist = double.tryParse('${a['distance'] ?? 999}') ?? 999;
+        final bDist = double.tryParse('${b['distance'] ?? 999}') ?? 999;
+        return aDist.compareTo(bDist);
+      });
 
+      final classes = List<dynamic>.from(results[2] as List<dynamic>);
+      classes.sort((a, b) {
+        final aAddr = '${a['studio_address'] ?? a['location'] ?? ''}'.toLowerCase();
+        final bAddr = '${b['studio_address'] ?? b['location'] ?? ''}'.toLowerCase();
+        final aCity = aAddr.contains(cityLower) ? 0 : 1;
+        final bCity = bAddr.contains(cityLower) ? 0 : 1;
+        if (aCity != bCity) return aCity.compareTo(bCity);
+        final aRating = double.tryParse('${a['overall_rating'] ?? 0}') ?? 0;
+        final bRating = double.tryParse('${b['overall_rating'] ?? 0}') ?? 0;
+        return bRating.compareTo(aRating);
+      });
+
+      setState(() {
+        _profile = results[0] as Map<String, dynamic>;
+        _creditStatus = results[1] as Map<String, dynamic>;
+        _classes = classes;
+        _studios = studios;
+        _isLoading = false;
+      });
+    } catch (e) {
       if (mounted) {
         setState(() {
-          final profile = results[0] as Map<String, dynamic>;
-          final creditsData = results[1] as Map<String, dynamic>;
-          _classes = results[2] as List<dynamic>;
-          _studios = results[3] as List<dynamic>;
-          final locPrefs = results[4] as Map<String, dynamic>;
-
-          _userName = (profile['name']?.toString().trim().isNotEmpty == true)
-              ? profile['name'].toString()
-              : (profile['full_name']?.toString() ?? 'User');
-          final profLoc = profile['location']?.toString().trim() ?? '';
-          _location = profLoc.isNotEmpty
-              ? profLoc
-              : (locPrefs['name']?.toString() ?? 'Quito, Ecuador');
-          _credits = creditsData['total_available']?.toString() ?? '0';
+          _error = e.toString().replaceAll('Exception: ', '');
           _isLoading = false;
         });
       }
-    } catch (e) {
-      print('Error loading home data: $e');
-      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'GOOD MORNING';
+    if (hour < 18) return 'GOOD AFTERNOON';
+    return 'GOOD EVENING';
+  }
+
+  String _firstName() {
+    final full = (_profile['name'] ?? _profile['full_name'] ?? _profile['username'] ?? 'Member')
+        .toString()
+        .trim();
+    if (full.isEmpty) return 'Member';
+    return full.split(RegExp(r'\s+')).first;
+  }
+
+  String _referralCode() {
+    final raw = _firstName().replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase();
+    final prefix = raw.length >= 4 ? raw.substring(0, 4) : raw.padRight(4, 'M');
+    return '${prefix}10CR';
+  }
+
+  int _totalCredits() {
+    final total = int.tryParse('${_creditStatus['total_available'] ?? ''}');
+    if (total != null) return total;
+    final p = int.tryParse('${_creditStatus['plan_credits'] ?? 0}') ?? 0;
+    final r = int.tryParse('${_creditStatus['rollover_credits'] ?? 0}') ?? 0;
+    final t = int.tryParse('${_creditStatus['topup_credits'] ?? 0}') ?? 0;
+    return p + r + t;
+  }
+
+  String _formatTime(dynamic rawTime) {
+    final raw = (rawTime ?? '').toString();
+    if (raw.isEmpty) return 'Flexible';
+    final parts = raw.split(':');
+    if (parts.length < 2) return raw;
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+
+  Future<void> _toggleClassFav(int index) async {
+    final cls = _classes[index];
+    final id = int.tryParse('${cls['id'] ?? 0}');
+    if (id == null || id == 0) return;
+    final prev = cls['is_favorite'] == true;
+    setState(() => cls['is_favorite'] = !prev);
+    try {
+      final updated = await FavoritesService.toggleFavoriteClass(id);
+      if (mounted) setState(() => cls['is_favorite'] = updated);
+    } catch (_) {
+      if (mounted) setState(() => cls['is_favorite'] = prev);
+    }
+  }
+
+  Future<void> _toggleStudioFav(int index) async {
+    final studio = _studios[index];
+    final id = int.tryParse('${studio['id'] ?? 0}');
+    if (id == null || id == 0) return;
+    final prev = studio['is_favorite'] == true;
+    setState(() => studio['is_favorite'] = !prev);
+    try {
+      final updated = await FavoritesService.toggleFavoriteStudio(id);
+      if (mounted) setState(() => studio['is_favorite'] = updated);
+    } catch (_) {
+      if (mounted) setState(() => studio['is_favorite'] = prev);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true,
       backgroundColor: AppColors.background,
+      extendBody: true,
+      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 0),
       body: SafeArea(
-        child: _isLoading 
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _fetchData,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 16),
-                // Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.location_on,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                              child: Text(
-                                _location,
-                                style: const TextStyle(
-                                  color: Color(0xFF6B7280),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          backgroundColor: AppColors.surface,
+          onRefresh: _loadData,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              : _error != null
+                  ? ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        const SizedBox(height: 80),
+                        Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.textMuted),
+                        const SizedBox(height: 12),
                         Text(
-                          'Good Evening, $_userName',
-                          style: const TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.20,
-                          ),
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                         ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEEEEE),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        '$_credits Credits',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          height: 1.40,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Credits Banner
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.bolt,
-                              size: 16,
-                              color: AppColors.textDark,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                '$_credits credits remaining',
-                                style: TextStyle(
-                                  color: AppColors.textDark,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.33,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () async {
-                          await Navigator.pushNamed(context, AppRoutes.plans);
-                          if (mounted) {
-                            _fetchData();
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGradient,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '+ Add',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.33,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Search Bar
-                GestureDetector(
-                  onTap: () {
-                    Navigator.pushNamed(context, AppRoutes.searchMap);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      border: Border.all(
-                        width: 1,
-                        color: AppColors.border,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search,
-                          size: 20,
-                          color: AppColors.textTertiary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Search yoga, gym, spa...',
-                            style: TextStyle(
-                              color: AppColors.textTertiary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                              height: 1.33,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
                       ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                // Promo Banner
-                GestureDetector(
-                  onTap: () async {
-                    final claimed = await Navigator.pushNamed(context, AppRoutes.specialOffer);
-                    if (claimed == true) {
-                      _fetchData();
-                    }
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    height: 140,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Stack(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.25),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'LIMITED OFFER',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.33,
-                                    letterSpacing: 0.50,
+                    )
+                  : CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildTopHeader(),
+                                const SizedBox(height: 18),
+                                _buildCreditWalletCard(),
+                                const SizedBox(height: 14),
+                                _buildSearchPill(),
+                                const SizedBox(height: 18),
+                                _buildReferralBanner(),
+                                const SizedBox(height: 22),
+                                _buildSectionHeader(
+                                  title: 'Explore Categories',
+                                  actionLabel: 'See all',
+                                  onTap: () => Navigator.pushNamed(
+                                    context,
+                                    AppRoutes.search,
+                                    arguments: {'city': _selectedCity.name},
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'First Month Free 🎉',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.33,
-                                  letterSpacing: -0.30,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Try Pro plan at no cost. Unlock 40 classes.',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w400,
-                                  height: 1.33,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Claim Now',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: AppColors.primaryDark,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        height: 1.33,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.arrow_forward,
-                                      size: 16,
-                                      color: AppColors.primaryDark,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
+                        SliverToBoxAdapter(child: _buildCategoriesStrip()),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+                            child: _buildSectionHeader(
+                              title: 'Trending in ${_selectedCity.name}',
+                              actionLabel: 'Explore all',
+                              onTap: () => Navigator.pushNamed(
+                                context,
+                                AppRoutes.search,
+                                arguments: {'city': _selectedCity.name},
+                              ),
+                            ),
+                          ),
+                        ),
+                        SliverToBoxAdapter(child: _buildTrendingClasses()),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+                            child: _buildSectionHeader(
+                              title: 'New Partners in ${_selectedCity.name}',
+                              actionLabel: 'Map view',
+                              onTap: () => Navigator.pushNamed(
+                                context,
+                                AppRoutes.search,
+                                arguments: {'city': _selectedCity.name, 'openMap': true},
+                              ),
+                            ),
+                          ),
+                        ),
+                        _buildPartnersList(),
+                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
                       ],
                     ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopHeader() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _greeting(),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Hola, ${_firstName()}',
+                style: const TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        GestureDetector(
+          onTap: () => showEcuadorCityPicker(
+            context,
+            currentCity: _selectedCity.fullLabel,
+            onSelected: (city) async {
+              setState(() => _selectedCity = city);
+              await _loadData();
+            },
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on_rounded, size: 16, color: AppColors.primary),
+                const SizedBox(width: 5),
+                Text(
+                  _selectedCity.name,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
                   ),
                 ),
-                const SizedBox(height: 32),
-                // Top Categories
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Top Categories',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        height: 1.38,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.search),
-                      child: Text(
-                        'See all',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.textDark,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.underline,
-                          height: 1.50,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: const [
-                      _CategoryCard(imagePath: 'assets/Yoga.png', label: 'Yoga'),
-                      SizedBox(width: 8),
-                      _CategoryCard(imagePath: 'assets/Pilates.png', label: 'Pilates'),
-                      SizedBox(width: 8),
-                      _CategoryCard(imagePath: 'assets/Gym.png', label: 'Gym'),
-                      SizedBox(width: 8),
-                      _CategoryCard(imagePath: 'assets/Spa.png', label: 'Spa'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Trending Near You (Classes)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Trending Classes Near You',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        height: 1.38,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.pushNamed(context, AppRoutes.searchMap);
-                      },
-                      child: Text(
-                        'Map view',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.textDark,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.underline,
-                          height: 1.60,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_classes.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(child: Text('No classes found')),
-                  )
-                else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _classes.map((cls) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8.0),
-                        child: SizedBox(
-                          width: 300, // Fixed width for horizontal scrolling classes
-                          child: _ClassListItem(
-                            name: cls['name']?.toString() ?? 'Class Name',
-                            studio: cls['studio_name']?.toString() ?? 'Studio',
-                            time: cls['start_time']?.toString() ?? 'Time',
-                            credits: '${cls['price'] ?? 0} cr',
-                            spotsLeft: '${cls['capacity'] ?? 0} spots left',
-                            imagePath: () {
-                              final raw = (cls['images'] != null && (cls['images'] as List).isNotEmpty)
-                                  ? cls['images'][0]['image']?.toString()
-                                  : null;
-                              final resolved = ApiConstants.resolveMediaUrl(raw);
-                              return resolved.isNotEmpty ? resolved : 'assets/Morning.png';
-                            }(),
-                            onTap: () {
-                              final classId = int.tryParse(cls['id']?.toString() ?? '');
-                              if (classId != null) {
-                                Navigator.pushNamed(context, AppRoutes.classDetails, arguments: classId);
-                              }
-                            },
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Recommended Studios
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Recommended Studios',
-                      style: TextStyle(
-                        color: AppColors.textDark,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        height: 1.38,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.search),
-                      child: Text(
-                        'See all',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.textDark,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.underline,
-                          height: 1.50,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_studios.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(child: Text('No studios found')),
-                  )
-                else
-                  ..._studios.map((studio) {
-                    final minC = studio['start_credit'];
-                    final maxC = studio['end_credit'];
-                    final crLabel = (minC != null && maxC != null)
-                        ? '$minC-$maxC cr'
-                        : (minC != null ? '$minC+ cr' : 'Explore');
-                    final rating = studio['average_rating'];
-                    final spotLabel = (rating != null && rating.toString() != '0' && rating.toString() != '0.0')
-                        ? '★ $rating'
-                        : (studio['city']?.toString() ?? 'Open');
-                    final rawImg = studio['cover_photo']?.toString() ??
-                        ((studio['images'] != null && (studio['images'] as List).isNotEmpty)
-                            ? studio['images'][0]['image']?.toString()
-                            : null);
-                    final resolvedStudioImg = ApiConstants.resolveMediaUrl(rawImg);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: _ClassListItem(
-                        name: studio['name']?.toString() ?? 'Studio Name',
-                        studio: studio['primary_category']?.toString() ?? 'Category',
-                        time: studio['full_address']?.toString() ?? 'Near you',
-                        credits: crLabel,
-                        spotsLeft: spotLabel,
-                        imagePath: resolvedStudioImg.isNotEmpty ? resolvedStudioImg : 'assets/ZenFlowStudio.png',
-                        onTap: () {
-                          Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studio['id']);
-                        },
-                      ),
-                    );
-                  }),
-                const SizedBox(height: 100),
+                const SizedBox(width: 2),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: AppColors.textSecondary),
               ],
             ),
           ),
         ),
-      ),
-    ),
-      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 0),
+      ],
     );
   }
-}
 
+  Widget _buildCreditWalletCard() {
+    final total = _totalCredits();
+    final planCr = int.tryParse('${_creditStatus['plan_credits'] ?? 0}') ?? 0;
+    final rolloverCr = int.tryParse('${_creditStatus['rollover_credits'] ?? 0}') ?? 0;
+    final topupCr = int.tryParse('${_creditStatus['topup_credits'] ?? 0}') ?? 0;
+    final planObj = _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
+    final planName = planObj?['name']?.toString() ?? 'No Active Plan';
 
-class _CategoryCard extends StatelessWidget {
-  final String imagePath;
-  final String label;
-
-  const _CategoryCard({
-    required this.imagePath,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      width: 100,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(
-          width: 1,
-          color: AppColors.border,
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Image.asset(
-            imagePath,
-            width: 36,
-            height: 36,
-            fit: BoxFit.contain,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.forestSoft,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.bolt_rounded, color: AppColors.primary, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CREDIT WALLET',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '$total',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Text(
+                            'credits available',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              GestureDetector(
+                onTap: () => showUpgradePlanSheet(
+                  context,
+                  creditStatus: _creditStatus,
+                  onSuccess: _loadData,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.forestSoft,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.successLight),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        planName,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(Icons.chevron_right_rounded, size: 15, color: AppColors.primary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.cream,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _walletLayer('Plan', '$planCr cr'),
+                _walletDivider(),
+                _walletLayer('Rollover (70%)', '$rolloverCr cr'),
+                _walletDivider(),
+                _walletLayer('Top-Up', '$topupCr cr'),
+                GestureDetector(
+                  onTap: () => showRolloverWalletSheet(
+                    context,
+                    creditStatus: _creditStatus,
+                    onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.info_outline_rounded, size: 18, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+                  label: const Text('Add Credits', style: TextStyle(fontSize: 12.5)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => showUpgradePlanSheet(
+                    context,
+                    creditStatus: _creditStatus,
+                    onSuccess: _loadData,
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.workspace_premium_outlined, size: 16),
+                  label: const Text('Upgrade Plan', style: TextStyle(fontSize: 12.5)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _walletLayer(String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
             label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.textDark,
-              fontSize: 12,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
               fontWeight: FontWeight.w600,
-              height: 1.40,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
             ),
           ),
         ],
       ),
     );
   }
-}
 
+  Widget _walletDivider() {
+    return Container(
+      width: 1,
+      height: 24,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      color: AppColors.border,
+    );
+  }
 
-class _StudioCard extends StatelessWidget {
-  final String name;
-  final String category;
-  final double rating;
-  final String credits;
-  final String distance;
-  final String imagePath;
-  final VoidCallback onTap;
-
-  const _StudioCard({
-    required this.name,
-    required this.category,
-    required this.rating,
-    required this.credits,
-    required this.distance,
-    required this.imagePath,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildSearchPill() {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () => Navigator.pushNamed(
+        context,
+        AppRoutes.search,
+        arguments: {'city': _selectedCity.name},
+      ),
       child: Container(
-        width: 171,
-        clipBehavior: Clip.antiAlias,
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: AppColors.shadow,
+              color: AppColors.primary.withValues(alpha: 0.04),
               blurRadius: 12,
-              offset: Offset(0, 2),
-              spreadRadius: 0,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            SizedBox(
-              width: double.infinity,
-              height: 110,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(8),
-                      topRight: Radius.circular(8),
-                    ),
-                    child: imagePath.startsWith('http')
-                        ? Image.network(
-                            imagePath,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Image.asset(
-                              'assets/ZenFlowStudio.png',
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : Image.asset(
-                            imagePath,
-                            fit: BoxFit.cover,
-                          ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.star,
-                          size: 12,
-                          color: Colors.amber,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          rating.toString(),
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            height: 1.50,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ],
+            const Icon(Icons.search_rounded, color: AppColors.primary, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Search Pilates, Spa, Yoga in ${_selectedCity.name}...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
-          ),
+            ),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Icon(Icons.tune_rounded, size: 17, color: AppColors.primary),
+            ),
+          ],
         ),
-            Padding(
-              padding: const EdgeInsets.all(12),
+      ),
+    );
+  }
+
+  Widget _buildReferralBanner() {
+    return GestureDetector(
+      onTap: () => showFoundingReferralSheet(context, profile: _profile),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.primary, AppColors.forestMid],
+          ),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.22),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      height: 1.43,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.cream.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    child: const Text(
+                      'FOUNDING MEMBER PERK • 90 DAYS',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: AppColors.cream,
+                      ),
+                    ),
                   ),
-                  Text(
-                    category,
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Refer a friend, get +10 credits',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Share code ${_referralCode()} — credited toward your next paid renewal.',
+                    style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      height: 1.50,
+                      color: Colors.white.withValues(alpha: 0.82),
+                      height: 1.35,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        credits,
-                        style: TextStyle(
-                          color: AppColors.textDark,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          height: 1.50,
-                        ),
-                      ),
-                      Text(
-                        distance,
-                        style: TextStyle(
-                          color: AppColors.textTertiary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1.50,
-                        ),
-                      ),
-                    ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.card_giftcard_rounded, color: AppColors.primary, size: 22),
+                  SizedBox(height: 4),
+                  Text(
+                    'Invite',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
                   ),
                 ],
               ),
@@ -780,149 +717,549 @@ class _StudioCard extends StatelessWidget {
       ),
     );
   }
-}
 
-
-class _ClassListItem extends StatelessWidget {
-  final String name;
-  final String studio;
-  final String time;
-  final String credits;
-  final String spotsLeft;
-  final String imagePath;
-  final VoidCallback onTap;
-
-  const _ClassListItem({
-    required this.name,
-    required this.studio,
-    required this.time,
-    required this.credits,
-    required this.spotsLeft,
-    required this.imagePath,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.cardShadow,
-              blurRadius: 12,
-              offset: Offset(0, 2),
-              spreadRadius: 0,
+  Widget _buildSectionHeader({
+    required String title,
+    required String actionLabel,
+    required VoidCallback onTap,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: AppColors.primary,
             ),
-          ],
+          ),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: const Color(0xFFF3F4F1),
+        GestureDetector(
+          onTap: onTap,
+          child: Row(
+            children: [
+              Text(
+                actionLabel,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.forestMid,
+                ),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: imagePath.startsWith('http')
-                    ? Image.network(
-                        imagePath,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Image.asset(
-                          'assets/ZenFlowStudio.png',
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Image.asset(
-                        imagePath,
-                        fit: BoxFit.cover,
-                      ),
+              const SizedBox(width: 2),
+              const Icon(Icons.arrow_forward_rounded, size: 15, color: AppColors.forestMid),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoriesStrip() {
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+        scrollDirection: Axis.horizontal,
+        itemCount: _categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final cat = _categories[index];
+          return GestureDetector(
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.search,
+              arguments: {
+                'category': cat['label'] as String,
+                'city': _selectedCity.name,
+              },
+            ),
+            child: Container(
+              width: 82,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.forestSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(cat['icon'] as IconData, color: AppColors.primary, size: 18),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    cat['label'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 16),
-            Expanded(
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTrendingClasses() {
+    if (_classes.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Text(
+            'No experiences published yet. Check back soon or explore another Ecuador city.',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+        ),
+      );
+    }
+
+    final visible = _classes.take(8).toList();
+    return SizedBox(
+      height: 256,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        scrollDirection: Axis.horizontal,
+        itemCount: visible.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final cls = visible[index];
+          final images = cls['images'] as List?;
+          final imageUrl = images != null && images.isNotEmpty
+              ? ApiConstants.resolveMediaUrl(images[0]['image']?.toString())
+              : '';
+          final credits = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
+          final rating = double.tryParse('${cls['overall_rating'] ?? 0}') ?? 0.0;
+          final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
+          final isFav = cls['is_favorite'] == true;
+          final studioName = cls['studio_name']?.toString() ?? 'Movana Partner';
+          final studioAddr = cls['studio_address']?.toString() ?? _selectedCity.fullLabel;
+          final startTime = _formatTime(cls['start_time']);
+
+          return GestureDetector(
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.classDetails,
+              arguments: cls['id'],
+            ),
+            child: Container(
+              width: 224,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      color: const Color(0xFF191C1A),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                      height: 1.38,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$studio • $time',
-                    style: TextStyle(
-                      color: const Color(0xFF404943),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      height: 1.50,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
+                  Stack(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                        child: SizedBox(
+                          height: 112,
+                          width: double.infinity,
+                          child: imageUrl.isNotEmpty
+                              ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => _mediaPlaceholder(),
+                                )
+                              : _mediaPlaceholder(),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.successLight,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '⚡$credits',
-                          style: TextStyle(
-                            color: AppColors.successText,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w400,
-                            height: 1.60,
+                      ),
+                      Positioned(
+                        top: 9,
+                        left: 9,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$credits cr',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            width: 1,
-                            color: AppColors.borderLight,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          spotsLeft,
-                          style: TextStyle(
-                            color: const Color(0xFF404943),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w400,
-                            height: 1.60,
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: () => _toggleClassFav(index),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              size: 16,
+                              color: isFav ? AppColors.error : AppColors.primary,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.forestSoft,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  cls['category']?.toString() ?? 'Wellness',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 14, color: AppColors.accentGold),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    rating > 0 ? rating.toStringAsFixed(1) : 'New',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            cls['name']?.toString() ?? 'Experience',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            studioName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const Spacer(),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '$startTime • $spots spots',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => showInstantBookConfirmSheet(
+                                  context,
+                                  cls: Map<String, dynamic>.from(cls as Map),
+                                  studioName: studioName,
+                                  studioAddress: studioAddr,
+                                  totalCredits: _totalCredits(),
+                                  dateLabel: cls['date']?.toString() ?? 'Upcoming',
+                                  timeStr: startTime,
+                                  onBooked: _loadData,
+                                  onNeedCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Book',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildPartnersList() {
+    if (_studios.isEmpty) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Text(
+              'No partner studios available right now.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ),
         ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      sliver: SliverList.separated(
+        itemCount: _studios.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final studio = _studios[index];
+          final cover = ApiConstants.resolveMediaUrl(studio['cover_photo']?.toString());
+          final rating = double.tryParse('${studio['average_rating'] ?? 0}') ?? 0.0;
+          final reviews = int.tryParse('${studio['review_count'] ?? 0}') ?? 0;
+          final distance = double.tryParse('${studio['distance'] ?? ''}');
+          final isNew = studio['is_new'] == true;
+          final isFav = studio['is_favorite'] == true;
+          final startCr = studio['start_credit'] ?? 2;
+          final endCr = studio['end_credit'] ?? 6;
+
+          return GestureDetector(
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.studioDetails,
+              arguments: studio['id'],
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.04),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: 92,
+                      height: 92,
+                      child: cover.isNotEmpty
+                          ? Image.network(
+                              cover,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _mediaPlaceholder(),
+                            )
+                          : _mediaPlaceholder(),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (isNew)
+                              Container(
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentGoldLight,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'NEW',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.accentGold,
+                                  ),
+                                ),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.forestSoft,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                studio['primary_category']?.toString() ?? 'Wellness',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            GestureDetector(
+                              onTap: () => _toggleStudioFav(index),
+                              child: Icon(
+                                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                size: 20,
+                                color: isFav ? AppColors.error : AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          studio['name']?.toString() ?? 'Partner Studio',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          studio['full_address']?.toString() ?? _selectedCity.fullLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Row(
+                          children: [
+                            const Icon(Icons.star_rounded, size: 15, color: AppColors.accentGold),
+                            const SizedBox(width: 3),
+                            Text(
+                              rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'New Partner',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '• $startCr–$endCr cr',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.forestMid,
+                              ),
+                            ),
+                            if (distance != null) ...[
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '• ${distance.toStringAsFixed(1)} km',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _mediaPlaceholder() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.forestSoft, AppColors.creamDark],
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.spa_rounded, color: AppColors.primary, size: 30),
       ),
     );
   }

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'dart:ui';
+import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_routes.dart';
 
@@ -14,15 +14,14 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0C000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-            spreadRadius: 0,
+            color: Color(0x220D2B1D),
+            blurRadius: 22,
+            offset: Offset(0, 8),
           ),
         ],
       ),
@@ -31,84 +30,82 @@ class CustomBottomNavBar extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.85),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.5),
-                width: 1,
-              ),
+              color: AppColors.background.withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: AppColors.border, width: 1),
             ),
             child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          Expanded(
-            child: _NavItem(
-              icon: Icons.home_outlined,
-              activeIcon: Icons.home,
-              label: 'Home',
-              isActive: currentIndex == 0,
-              onTap: () {
-                if (currentIndex != 0) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.home);
-                }
-              },
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.home_outlined,
+                    activeIcon: Icons.home_rounded,
+                    label: 'Home',
+                    isActive: currentIndex == 0,
+                    onTap: () {
+                      if (currentIndex != 0) {
+                        Navigator.pushReplacementNamed(context, AppRoutes.home);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.search_rounded,
+                    activeIcon: Icons.search_rounded,
+                    label: 'Search',
+                    isActive: currentIndex == 1,
+                    onTap: () {
+                      if (currentIndex != 1) {
+                        Navigator.pushReplacementNamed(context, AppRoutes.search);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.calendar_today_outlined,
+                    activeIcon: Icons.calendar_today_rounded,
+                    label: 'Bookings',
+                    isActive: currentIndex == 2,
+                    onTap: () {
+                      if (currentIndex != 2) {
+                        Navigator.pushReplacementNamed(context, AppRoutes.bookings);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.favorite_border_rounded,
+                    activeIcon: Icons.favorite_rounded,
+                    label: 'Favorites',
+                    isActive: currentIndex == 3,
+                    onTap: () {
+                      if (currentIndex != 3) {
+                        Navigator.pushReplacementNamed(context, AppRoutes.favorites);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: _NavItem(
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                    label: 'Profile',
+                    isActive: currentIndex == 4,
+                    onTap: () {
+                      if (currentIndex != 4) {
+                        Navigator.pushReplacementNamed(context, AppRoutes.profile);
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.search,
-              activeIcon: Icons.search,
-              label: 'Search',
-              isActive: currentIndex == 1,
-              onTap: () {
-                if (currentIndex != 1) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.search);
-                }
-              },
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.calendar_today_outlined,
-              activeIcon: Icons.calendar_today,
-              label: 'Bookings',
-              isActive: currentIndex == 2,
-              onTap: () {
-                if (currentIndex != 2) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.bookings);
-                }
-              },
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.favorite_outline,
-              activeIcon: Icons.favorite,
-              label: 'Favorites',
-              isActive: currentIndex == 3,
-              onTap: () {
-                if (currentIndex != 3) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.favorites);
-                }
-              },
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.person_outline,
-              activeIcon: Icons.person,
-              label: 'Profile',
-              isActive: currentIndex == 4,
-              onTap: () {
-                if (currentIndex != 4) {
-                  Navigator.pushReplacementNamed(context, AppRoutes.profile);
-                }
-              },
-            ),
-          ),
-        ],
-      ),
           ),
         ),
       ),
@@ -134,22 +131,14 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFFDFDFDF) : Colors.transparent,
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: isActive
-              ? const [
-                  BoxShadow(
-                    color: Color(0x0F000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 0),
-                    spreadRadius: 0,
-                  ),
-                ]
-              : null,
+          color: isActive ? AppColors.forestSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -157,17 +146,19 @@ class _NavItem extends StatelessWidget {
             Icon(
               isActive ? activeIcon : icon,
               size: 20,
-              color: AppColors.textDark,
+              color: isActive ? AppColors.primary : AppColors.textSecondary,
             ),
             const SizedBox(height: 2),
             Text(
               label,
               textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: AppColors.textDark,
-                fontSize: 9,
-                fontWeight: FontWeight.w400,
-                height: 1.20,
+                color: isActive ? AppColors.primary : AppColors.textSecondary,
+                fontSize: 10,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                height: 1.15,
               ),
             ),
           ],

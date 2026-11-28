@@ -1,730 +1,1549 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import '../../../../core/constants/app_routes.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
-import '../../services/search_service.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
+import '../../../favorites/services/favorites_service.dart';
 import '../../../home/services/home_service.dart';
+import '../../services/search_service.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final Map<String, dynamic>? initialArgs;
+  const SearchScreen({super.key, this.initialArgs});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  String _selectedCategory = 'All';
   final TextEditingController _searchController = TextEditingController();
+  final MapController _mapController = MapController();
+  final PageController _carouselController = PageController(viewportFraction: 0.9);
   Timer? _debounce;
-  bool _isLoading = false;
-  List<dynamic> _results = [];
-  
-  // Location and Distance Filter
-  Position? _currentPosition;
-  double _maxDistance = 10.0;
-  double _maxCredits = 10.0;
-  // Type Filter
-  String _selectedType = 'All'; // 'All', 'Class', 'Studio'
 
-  final List<String> _categories = ['All', 'Yoga', 'Gym', 'Pilates', 'Spa', 'Boxing', 'Cycling'];
+  bool _isLoading = true;
+  bool _mapMode = false;
+  String? _error;
+
+  MovanaCity _selectedCity = ecuadorCities.first;
+  Map<String, dynamic> _creditStatus = {};
+  List<dynamic> _allStudios = [];
+  List<dynamic> _allClasses = [];
+
+  // Discovery & ClassPass Filters
+  String _selectedCategory = 'All';
+  int _selectedDayOffset = 0; // 0..6 Bookable, 7..13 Preview
+  String _sortBy = 'Recommended'; // Recommended, Time, Distance, Rating
+  bool _savedOnly = false;
+  RangeValues _timeRange = const RangeValues(4, 23); // 04:00 - 23:00
+  RangeValues _creditRange = const RangeValues(0, 20);
+  double? _maxDistanceKm; // null = Auto
+  int _minSpots = 1; // 1 = Just me, 2 = 2+, 3 = 3+
+  final Set<String> _selectedAmenities = {};
+
+  int _activeStudioCarouselIndex = 0;
+  LatLng? _areaSearchCenter;
+
+  static const List<String> _categories = [
+    'All',
+    'Pilates',
+    'Fisioterapia',
+    'Spa & Facial',
+    'Masajes',
+    'Yoga',
+    'Gym',
+    'Cycling',
+    'Boxing',
+    'Dance',
+    'Bootcamp',
+    'Strength',
+    'Recovery',
+  ];
+
+  static const List<String> _amenityOptions = [
+    'Lockers',
+    'Showers',
+    'Parking',
+    'Towel Service',
+    'Changing Room',
+    'Mats Provided',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _fetchResults();
-    _determinePosition();
-  }
-
-  Future<void> _determinePosition() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return;
-
-    permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return;
+    final args = widget.initialArgs ?? {};
+    if (args['category'] != null && args['category'].toString().isNotEmpty) {
+      _selectedCategory = args['category'].toString();
     }
-
-    if (permission == LocationPermission.deniedForever) return;
-
-    final position = await Geolocator.getCurrentPosition();
-    if (mounted) {
-      setState(() {
-        _currentPosition = position;
-      });
+    if (args['openMap'] == true) {
+      _mapMode = true;
     }
+    _initSearch();
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _searchController.dispose();
+    _carouselController.dispose();
+    _debounce?.cancel();
     super.dispose();
   }
 
-  void _onSearchChanged(String query) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      _fetchResults();
-    });
+  Future<void> _initSearch() async {
+    final locPrefs = await SharedPrefsHelper.getLocationPrefs();
+    final argCity = widget.initialArgs?['city']?.toString();
+    _selectedCity = matchEcuadorCity(argCity ?? locPrefs['city']?.toString());
+    _areaSearchCenter = LatLng(_selectedCity.lat, _selectedCity.lng);
+    await _loadData();
   }
 
-  Future<void> _fetchResults() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool searchFromApi = false}) async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
-      final query = _searchController.text.trim();
-      final classesData = await SearchService.searchClasses(query);
-      
-      List<dynamic> studiosData = [];
-      try {
-        studiosData = await HomeService.getStudios();
-      } catch (_) {}
+      final centerLat = _areaSearchCenter?.latitude ?? _selectedCity.lat;
+      final centerLng = _areaSearchCenter?.longitude ?? _selectedCity.lng;
+      final q = _searchController.text.trim();
 
+      final results = await Future.wait([
+        HomeService.getCreditStatus().catchError((_) => <String, dynamic>{}),
+        HomeService.getStudios(lat: centerLat, lng: centerLng).catchError((_) => <dynamic>[]),
+        (q.isNotEmpty && searchFromApi)
+            ? SearchService.searchClasses(q).catchError((_) => <dynamic>[])
+            : HomeService.getClasses().catchError((_) => <dynamic>[]),
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        _creditStatus = results[0] as Map<String, dynamic>;
+        _allStudios = List<dynamic>.from(results[1] as List<dynamic>);
+        _allClasses = List<dynamic>.from(results[2] as List<dynamic>);
+        _activeStudioCarouselIndex = 0;
+        _isLoading = false;
+      });
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _results = [...classesData, ...studiosData];
+          _error = e.toString().replaceAll('Exception: ', '');
           _isLoading = false;
         });
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
     }
   }
 
-  List<dynamic> get _filteredResults {
-    List<dynamic> categoryFiltered = _results;
-    if (_selectedCategory != 'All') {
-      categoryFiltered = _results.where((item) {
-        final name = (item['name'] ?? '').toString().toLowerCase();
-        final studioName = ((item['studio'] is Map) ? (item['studio']['name'] ?? '') : (item['studio_name'] ?? '')).toString().toLowerCase();
-        final searchStr = '$name $studioName';
-        return searchStr.contains(_selectedCategory.toLowerCase());
-      }).toList();
-    }
+  int _totalCredits() {
+    final total = int.tryParse('${_creditStatus['total_available'] ?? ''}');
+    if (total != null) return total;
+    final p = int.tryParse('${_creditStatus['plan_credits'] ?? 0}') ?? 0;
+    final r = int.tryParse('${_creditStatus['rollover_credits'] ?? 0}') ?? 0;
+    final t = int.tryParse('${_creditStatus['topup_credits'] ?? 0}') ?? 0;
+    return p + r + t;
+  }
 
-    // Type Filter
-    if (_selectedType != 'All') {
-      categoryFiltered = categoryFiltered.where((item) {
-        final isClass = item['price'] != null || item['credit_cost'] != null || item['studio'] != null;
-        if (_selectedType == 'Class') return isClass;
-        if (_selectedType == 'Studio') return !isClass;
-        return true;
-      }).toList();
-    }
+  int _activeFilterCount() {
+    int count = 0;
+    if (_savedOnly) count++;
+    if (_timeRange.start > 4 || _timeRange.end < 23) count++;
+    if (_creditRange.start > 0 || _creditRange.end < 20) count++;
+    if (_maxDistanceKm != null) count++;
+    if (_minSpots > 1) count++;
+    if (_selectedAmenities.isNotEmpty) count += _selectedAmenities.length;
+    return count;
+  }
 
-    // Credit Filter
-    categoryFiltered = categoryFiltered.where((item) {
-      final rawCredit = item['price'] ?? item['credit_cost'];
-      if (rawCredit != null) {
-        final cost = double.tryParse(rawCredit.toString()) ?? 0;
-        if (cost > _maxCredits) return false;
-      }
+  double _parseStartHour(dynamic rawTime) {
+    final s = (rawTime ?? '').toString();
+    final parts = s.split(':');
+    if (parts.length < 2) return 9.0;
+    final h = double.tryParse(parts[0]) ?? 9.0;
+    final m = double.tryParse(parts[1]) ?? 0.0;
+    return h + (m / 60.0);
+  }
+
+  String _formatTime(dynamic rawTime) {
+    final s = (rawTime ?? '').toString();
+    final parts = s.split(':');
+    if (parts.length < 2) return s.isEmpty ? 'Flexible' : s;
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+
+  bool _classMatchesSelectedDay(Map<String, dynamic> cls) {
+    final recurrence = (cls['recurrence'] ?? '').toString().toLowerCase();
+    if (recurrence == 'weekly') return true;
+    final dateStr = (cls['date'] ?? '').toString();
+    if (dateStr.isEmpty) return true;
+    final targetDate = DateTime.now().add(Duration(days: _selectedDayOffset));
+    final parsed = DateTime.tryParse(dateStr);
+    if (parsed == null) return true;
+    // Show exact day match or recurring/upcoming schedule items if same weekday or today window
+    if (parsed.year == targetDate.year &&
+        parsed.month == targetDate.month &&
+        parsed.day == targetDate.day) {
       return true;
-    }).toList();
-
-    // Distance Filter
-    if (_currentPosition != null) {
-      categoryFiltered = categoryFiltered.where((item) {
-        if (item['latitude'] != null && item['longitude'] != null) {
-          final lat = (item['latitude'] as num).toDouble();
-          final lng = (item['longitude'] as num).toDouble();
-          final distanceInKm = Geolocator.distanceBetween(
-            _currentPosition!.latitude,
-            _currentPosition!.longitude,
-            lat,
-            lng,
-          ) / 1000.0;
-          if (distanceInKm > _maxDistance) return false;
-        }
-        return true;
-      }).toList();
     }
-    
-    return categoryFiltered;
+    return false;
   }
 
-  void _showFilterBottomSheet() {
-    showModalBottomSheet(
+  List<_StudioSearchGroup> _buildFilteredGroups() {
+    final query = _searchController.text.trim().toLowerCase();
+    final catLower = _selectedCategory.toLowerCase();
+
+    final studioMap = <int, Map<String, dynamic>>{};
+    for (final s in _allStudios) {
+      if (s is Map<String, dynamic>) {
+        final sid = int.tryParse('${s['id'] ?? 0}') ?? 0;
+        if (sid > 0) studioMap[sid] = s;
+      }
+    }
+
+    final groupedClasses = <int, List<Map<String, dynamic>>>{};
+    for (final c in _allClasses) {
+      if (c is! Map<String, dynamic>) continue;
+      final sid = int.tryParse('${c['studio'] ?? 0}') ?? 0;
+      if (sid == 0) continue;
+
+      final studio = studioMap[sid];
+      final studioName = (c['studio_name'] ?? studio?['name'] ?? '').toString().toLowerCase();
+      final studioAddr = (c['studio_address'] ?? studio?['full_address'] ?? c['location'] ?? '').toString().toLowerCase();
+      final className = (c['name'] ?? '').toString().toLowerCase();
+      final classCat = (c['category'] ?? studio?['primary_category'] ?? '').toString().toLowerCase();
+      final instructor = (c['instructor_name'] ?? '').toString().toLowerCase();
+
+      if (query.isNotEmpty) {
+        final hay = '$className $studioName $studioAddr $classCat $instructor';
+        if (!hay.contains(query)) continue;
+      }
+
+      if (catLower != 'all') {
+        if (!classCat.contains(catLower) && !className.contains(catLower)) {
+          final studioCat = (studio?['primary_category'] ?? '').toString().toLowerCase();
+          if (!studioCat.contains(catLower)) continue;
+        }
+      }
+
+      final price = double.tryParse('${c['price'] ?? 0}') ?? 0.0;
+      if (price < _creditRange.start || price > _creditRange.end) continue;
+
+      final startHr = _parseStartHour(c['start_time']);
+      if (startHr < _timeRange.start || startHr > _timeRange.end) continue;
+
+      final spots = int.tryParse('${c['available_spots'] ?? c['capacity'] ?? 1}') ?? 1;
+      if (spots < _minSpots) continue;
+
+      if (_selectedAmenities.isNotEmpty) {
+        final rawAm = (c['amenities'] as List? ?? []).map((e) => e.toString().toLowerCase()).toList();
+        final matchesAll = _selectedAmenities.every(
+          (req) => rawAm.any((a) => a.contains(req.toLowerCase())),
+        );
+        if (!matchesAll) continue;
+      }
+
+      if (!_classMatchesSelectedDay(c)) {
+        // Keep recurring/upcoming classes visible if strict day yields nothing? Wait: if user picks Today vs another date, only include matching day OR recurring weekly, OR if date is empty.
+        // Wait: if backend stores classes with specific dates or today's date, check date!
+        // We already returned true for 'weekly'.
+        continue;
+      }
+
+      groupedClasses.putIfAbsent(sid, () => []).add(c);
+    }
+
+    // Build studio list including studios that match query/category even when today's specific date has no scheduled class (fallback to show studio's schedule!)
+    final groups = <_StudioSearchGroup>[];
+    final candidateStudioIds = <int>{...studioMap.keys, ...groupedClasses.keys};
+
+    for (final sid in candidateStudioIds) {
+      final studio = studioMap[sid];
+      if (studio == null) continue;
+
+      if (_savedOnly && studio['is_favorite'] != true) continue;
+
+      final dist = double.tryParse('${studio['distance'] ?? ''}');
+      if (_maxDistanceKm != null && dist != null && dist > _maxDistanceKm!) continue;
+
+      final classes = List<Map<String, dynamic>>.from(groupedClasses[sid] ?? []);
+
+      // If strict date filter excluded one-time classes from other upcoming days on Today, check if any class for this studio matches category/query across any date (so studio stays visible only when user wants discovery or show next available classes if zero exact-day match!)
+      if (classes.isEmpty) {
+        final anyDateMatches = _allClasses.whereType<Map<String, dynamic>>().where((c) {
+          if (int.tryParse('${c['studio'] ?? 0}') != sid) return false;
+          final price = double.tryParse('${c['price'] ?? 0}') ?? 0.0;
+          if (price < _creditRange.start || price > _creditRange.end) return false;
+          if (catLower != 'all') {
+            final cc = (c['category'] ?? studio['primary_category'] ?? '').toString().toLowerCase();
+            final cn = (c['name'] ?? '').toString().toLowerCase();
+            if (!cc.contains(catLower) && !cn.contains(catLower)) return false;
+          }
+          if (query.isNotEmpty) {
+            final hay = '${c['name']} ${studio['name']} ${studio['full_address']} ${c['category']}'.toLowerCase();
+            if (!hay.contains(query)) return false;
+          }
+          return true;
+        }).toList();
+
+        if (anyDateMatches.isNotEmpty && _selectedDayOffset == 0) {
+          classes.addAll(anyDateMatches);
+        } else {
+          // Check studio-level match if searching text or browsing All
+          final studioName = (studio['name'] ?? '').toString().toLowerCase();
+          final studioAddr = (studio['full_address'] ?? '').toString().toLowerCase();
+          final studioCat = (studio['primary_category'] ?? '').toString().toLowerCase();
+          final queryOk = query.isEmpty || '$studioName $studioAddr $studioCat'.contains(query);
+          final catOk = catLower == 'all' || studioCat.contains(catLower);
+          if (!queryOk || !catOk) continue;
+          if (classes.isEmpty && (_creditRange.start > 0 || _creditRange.end < 20 || _selectedAmenities.isNotEmpty || _minSpots > 1)) {
+            continue;
+          }
+        }
+      }
+
+      classes.sort((a, b) => _parseStartHour(a['start_time']).compareTo(_parseStartHour(b['start_time'])));
+      groups.add(_StudioSearchGroup(studio: studio, classes: classes));
+    }
+
+    // Prioritize city matches first, then requested Sort
+    final cityLower = _selectedCity.name.toLowerCase();
+    groups.sort((a, b) {
+      final aCity = '${a.studio['full_address'] ?? ''}'.toLowerCase().contains(cityLower) ? 0 : 1;
+      final bCity = '${b.studio['full_address'] ?? ''}'.toLowerCase().contains(cityLower) ? 0 : 1;
+      if (aCity != bCity && _searchController.text.trim().isEmpty) {
+        return aCity.compareTo(bCity);
+      }
+      switch (_sortBy) {
+        case 'Distance':
+          final ad = double.tryParse('${a.studio['distance'] ?? 999}') ?? 999;
+          final bd = double.tryParse('${b.studio['distance'] ?? 999}') ?? 999;
+          return ad.compareTo(bd);
+        case 'Rating':
+          final ar = double.tryParse('${a.studio['average_rating'] ?? 0}') ?? 0;
+          final br = double.tryParse('${b.studio['average_rating'] ?? 0}') ?? 0;
+          return br.compareTo(ar);
+        case 'Time':
+          final at = a.classes.isNotEmpty ? _parseStartHour(a.classes.first['start_time']) : 24.0;
+          final bt = b.classes.isNotEmpty ? _parseStartHour(b.classes.first['start_time']) : 24.0;
+          return at.compareTo(bt);
+        default: // Recommended
+          final ar = double.tryParse('${a.studio['average_rating'] ?? 0}') ?? 0;
+          final br = double.tryParse('${b.studio['average_rating'] ?? 0}') ?? 0;
+          if (br != ar) return br.compareTo(ar);
+          return b.classes.length.compareTo(a.classes.length);
+      }
+    });
+
+    return groups;
+  }
+
+  Future<void> _toggleFavoriteStudio(Map<String, dynamic> studio) async {
+    final id = int.tryParse('${studio['id'] ?? 0}');
+    if (id == null || id == 0) return;
+    final prev = studio['is_favorite'] == true;
+    setState(() => studio['is_favorite'] = !prev);
+    try {
+      final updated = await FavoritesService.toggleFavoriteStudio(id);
+      if (mounted) setState(() => studio['is_favorite'] = updated);
+    } catch (_) {
+      if (mounted) setState(() => studio['is_favorite'] = prev);
+    }
+  }
+
+  void _openFilterSheet(int currentCount) {
+    bool saved = _savedOnly;
+    RangeValues timeR = _timeRange;
+    RangeValues credR = _creditRange;
+    double? maxDist = _maxDistanceKm;
+    int minSpots = _minSpots;
+    final amenities = Set<String>.from(_selectedAmenities);
+
+    showModalBottomSheet<void>(
       context: context,
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
+      builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SingleChildScrollView(
+          builder: (ctx, setSheet) {
+            return SafeArea(
+              top: false,
+              child: Container(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+                decoration: const BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Filters',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded, color: AppColors.primary),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            setModalState(() {
-                              _selectedType = 'All';
-                              _selectedCategory = 'All';
-                              _maxCredits = 10.0;
-                              _maxDistance = 10.0;
-                            });
-                            setState(() {
-                              _selectedType = 'All';
-                              _selectedCategory = 'All';
-                              _maxCredits = 10.0;
-                              _maxDistance = 10.0;
-                            });
-                          },
-                          child: const Text('Reset', style: TextStyle(color: AppColors.primary)),
-                        ),
-                      ],
+                          const Expanded(
+                            child: Text(
+                              'Filters',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setSheet(() {
+                                saved = false;
+                                timeR = const RangeValues(4, 23);
+                                credR = const RangeValues(0, 20);
+                                maxDist = null;
+                                minSpots = 1;
+                                amenities.clear();
+                              });
+                            },
+                            child: const Text('Clear all'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    const Text('Type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 10,
-                      children: ['All', 'Class', 'Studio'].map((type) {
-                        final isSelected = _selectedType == type;
-                        return ChoiceChip(
-                          label: Text(type),
-                          selected: isSelected,
-                          selectedColor: AppColors.primary,
-                          labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
-                          onSelected: (selected) {
-                            if (selected) {
-                              setModalState(() => _selectedType = type);
-                              setState(() => _selectedType = type);
-                            }
-                          },
-                        );
-                      }).toList(),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: saved,
+                            activeThumbColor: AppColors.primary,
+                            onChanged: (v) => setSheet(() => saved = v),
+                            title: const Text(
+                              'Saved Places only',
+                              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                            ),
+                            subtitle: const Text('Show partners you favorited'),
+                          ),
+                          const Divider(height: 24),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Start time', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                              Text(
+                                '${timeR.start.round().toString().padLeft(2, '0')}:00 – ${timeR.end.round().toString().padLeft(2, '0')}:00',
+                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
+                              ),
+                            ],
+                          ),
+                          RangeSlider(
+                            values: timeR,
+                            min: 4,
+                            max: 23,
+                            divisions: 19,
+                            activeColor: AppColors.primary,
+                            onChanged: (v) => setSheet(() => timeR = v),
+                          ),
+                          const Divider(height: 24),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Credits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                              Text(
+                                '${credR.start.round()} – ${credR.end.round()} cr',
+                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
+                              ),
+                            ],
+                          ),
+                          RangeSlider(
+                            values: credR,
+                            min: 0,
+                            max: 20,
+                            divisions: 20,
+                            activeColor: AppColors.primary,
+                            onChanged: (v) => setSheet(() => credR = v),
+                          ),
+                          const Divider(height: 24),
+                          const Text('Distance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [null, 1.0, 2.0, 5.0, 10.0, 20.0].map((km) {
+                              final selected = maxDist == km;
+                              return ChoiceChip(
+                                label: Text(km == null ? 'Auto' : '${km.toInt()} km'),
+                                selected: selected,
+                                selectedColor: AppColors.primary,
+                                labelStyle: TextStyle(
+                                  color: selected ? Colors.white : AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                onSelected: (_) => setSheet(() => maxDist = km),
+                              );
+                            }).toList(),
+                          ),
+                          const Divider(height: 24),
+                          const Text('Spots available', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            children: [1, 2, 3].map((s) {
+                              final selected = minSpots == s;
+                              return ChoiceChip(
+                                label: Text(s == 1 ? 'Just me (1+)' : '$s+ spots'),
+                                selected: selected,
+                                selectedColor: AppColors.primary,
+                                labelStyle: TextStyle(
+                                  color: selected ? Colors.white : AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                onSelected: (_) => setSheet(() => minSpots = s),
+                              );
+                            }).toList(),
+                          ),
+                          const Divider(height: 24),
+                          const Text('Amenities', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const SizedBox(height: 8),
+                          ..._amenityOptions.map((am) {
+                            final checked = amenities.contains(am);
+                            return CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              value: checked,
+                              activeColor: AppColors.primary,
+                              title: Text(am, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                              onChanged: (v) {
+                                setSheet(() {
+                                  if (v == true) {
+                                    amenities.add(am);
+                                  } else {
+                                    amenities.remove(am);
+                                  }
+                                });
+                              },
+                            );
+                          }),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 20),
-                    const Text('Category', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _categories.map((cat) {
-                        final isSelected = _selectedCategory == cat;
-                        return ChoiceChip(
-                          label: Text(cat),
-                          selected: isSelected,
-                          selectedColor: AppColors.primary,
-                          labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
-                          onSelected: (selected) {
-                            if (selected) {
-                              setModalState(() => _selectedCategory = cat);
-                              setState(() => _selectedCategory = cat);
-                            }
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Max Credits', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                        Text('${_maxCredits.toInt()} cr', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                      ],
-                    ),
-                    Slider(
-                      value: _maxCredits,
-                      min: 1.0,
-                      max: 10.0,
-                      divisions: 9,
-                      activeColor: AppColors.primary,
-                      onChanged: (val) {
-                        setModalState(() => _maxCredits = val);
-                        setState(() => _maxCredits = val);
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Max Distance', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                        Text('${_maxDistance.toInt()} km', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                      ],
-                    ),
-                    Slider(
-                      value: _maxDistance,
-                      min: 1.0,
-                      max: 50.0,
-                      divisions: 49,
-                      activeColor: AppColors.primary,
-                      onChanged: (val) {
-                        setModalState(() => _maxDistance = val);
-                        setState(() => _maxDistance = val);
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        border: Border(top: BorderSide(color: AppColors.border)),
+                      ),
                       child: ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: const Text('Show Results', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                        onPressed: () {
+                          setState(() {
+                            _savedOnly = saved;
+                            _timeRange = timeR;
+                            _creditRange = credR;
+                            _maxDistanceKm = maxDist;
+                            _minSpots = minSpots;
+                            _selectedAmenities
+                              ..clear()
+                              ..addAll(amenities);
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        child: Text('Apply Filters ($currentCount partners shown)'),
                       ),
                     ),
                   ],
                 ),
               ),
             );
-          }
+          },
         );
       },
     );
   }
 
+  void _openSortSheet() {
+    const options = ['Recommended', 'Time', 'Distance', 'Rating'];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Sort by', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              const SizedBox(height: 10),
+              ...options.map((opt) {
+                final selected = _sortBy == opt;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(opt, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: AppColors.primary)),
+                  trailing: Icon(
+                    selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                    color: selected ? AppColors.primary : AppColors.textMuted,
+                  ),
+                  onTap: () {
+                    setState(() => _sortBy = opt);
+                    Navigator.pop(ctx);
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filteredResults = _filteredResults;
-    
+    final groups = _buildFilteredGroups();
+    final filterCount = _activeFilterCount();
+    final isPreviewDay = _selectedDayOffset >= 7;
+
     return Scaffold(
+      backgroundColor: AppColors.background,
       extendBody: true,
-      backgroundColor: const Color(0xFFF8FAFC),
+      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 1),
       body: SafeArea(
-        child: Column(
+        bottom: false,
+        child: Stack(
           children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    'Search',
-                    style: TextStyle(
-                      color: Color(0xFF0B191D),
-                      fontSize: 20,
-                      fontFamily: 'Nunito Sans',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
+            Column(
+              children: [
+                _buildTopBar(filterCount, groups.length),
+                _buildQuickChipsRow(),
+                _build14DayStrip(),
+                if (isPreviewDay) _buildPreviewWindowBanner(),
+                Expanded(
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                      : _error != null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_error!, textAlign: TextAlign.center),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : _mapMode
+                              ? _buildMapDiscovery(groups, isPreviewDay)
+                              : _buildListDiscovery(groups, isPreviewDay),
+                ),
+              ],
             ),
-            
-            // Search Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Expanded(
+            if (!_isLoading)
+              Positioned(
+                bottom: 102,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _mapMode = !_mapMode),
                     child: Container(
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: _onSearchChanged,
-                        decoration: InputDecoration(
-                          hintText: 'Search yoga, gym, spa...',
-                          hintStyle: TextStyle(
-                            color: Colors.grey.shade400,
-                            fontSize: 15,
-                          ),
-                          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: _showFilterBottomSheet,
-                    child: Container(
-                      width: 52,
-                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                       decoration: BoxDecoration(
                         color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(999),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withOpacity(0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.tune, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            
-            const SizedBox(height: 20),
-            
-            // Category Filters
-            SizedBox(
-              height: 40,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: _categories.length,
-                itemBuilder: (context, index) {
-                  final category = _categories[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: _CategoryChip(
-                      label: category,
-                      isSelected: _selectedCategory == category,
-                      onTap: () => setState(() => _selectedCategory = category),
-                    ),
-                  );
-                },
-              ),
-            ),
-            
-            const SizedBox(height: 20),
-            
-            // Results
-            Expanded(
-              child: _isLoading 
-                ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: filteredResults.length + 2,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Text(
-                            '${filteredResults.length} results found',
-                            style: const TextStyle(
-                              color: Color(0xFF0B191D),
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_mapMode ? Icons.view_list_rounded : Icons.map_rounded, color: Colors.white, size: 18),
+                          const SizedBox(width: 7),
+                          Text(
+                            _mapMode ? 'List' : 'Map',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
                           ),
-                        );
-                      }
-                      if (index == filteredResults.length + 1) {
-                        return const SizedBox(height: 100);
-                      }
-                      
-                      final item = filteredResults[index - 1];
-                      final isClass = item['price'] != null || item['credit_cost'] != null || item['studio'] != null;
-                      final studioName = isClass
-                          ? ((item['studio'] is Map)
-                              ? (item['studio']['name'] ?? 'Studio')
-                              : (item['studio_name'] ?? 'Movana Studio'))
-                          : (item['primary_category'] ?? item['category'] ?? 'Wellness Studio');
-                      final location = isClass
-                          ? ((item['studio'] is Map)
-                              ? (item['studio']['full_address'] ?? item['studio']['location'] ?? 'Quito')
-                              : (item['studio_address'] ?? item['location'] ?? 'Quito'))
-                          : (item['full_address'] ?? item['location'] ?? 'Quito, Ecuador');
-                      final creditsVal = isClass
-                          ? (item['price'] ?? item['credit_cost'] ?? 0)
-                          : '${item['start_credit'] ?? 1}-${item['end_credit'] ?? 5}';
-                      final ratingVal = double.tryParse(
-                            (item['overall_rating'] ?? item['average_rating'] ?? 4.8).toString(),
-                          ) ??
-                          4.8;
-                      final revCount = int.tryParse((item['review_count'] ?? 0).toString()) ?? 0;
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _SearchResultCard(
-                          name: item['name'] ?? 'Class Name',
-                          category: studioName.toString(),
-                          rating: ratingVal == 0 ? 4.9 : ratingVal,
-                          reviews: revCount,
-                          distance: location.toString(),
-                          credits: '$creditsVal Credits',
-                          networkImage: item['image'] ?? item['cover_photo'] ?? (item['images'] != null && (item['images'] as List).isNotEmpty ? item['images'][0]['image'] : null),
-                          onTap: () {
-                            Navigator.pushNamed(
-                              context,
-                              isClass ? AppRoutes.classDetails : AppRoutes.studioDetails,
-                              arguments: item['id'],
-                            );
-                          },
-                        ),
-                      );
-                    },
+                        ],
+                      ),
+                    ),
                   ),
-            ),
+                ),
+              ),
           ],
         ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: ElevatedButton.icon(
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.searchMap),
-        icon: const Icon(Icons.map_outlined, color: Colors.white, size: 18),
-        label: const Text(
-          'Map View',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF002212), // Very dark green
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(100),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          elevation: 6,
-        ),
-      ),
-      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 1),
     );
   }
-}
 
-class _CategoryChip extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _CategoryChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: isSelected
-              ? [
+  Widget _buildTopBar(int filterCount, int shownCount) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
+                    color: AppColors.primary.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
                 ],
-          border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.grey.shade200,
-            width: 1,
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.search_rounded, size: 20, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (val) {
+                        _debounce?.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 350), () {
+                          if (mounted) setState(() {});
+                        });
+                      },
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.primary),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: 'Search studios or classes...',
+                        hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                      ),
+                    ),
+                  ),
+                  if (_searchController.text.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                      child: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                    ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => showEcuadorCityPicker(
+                      context,
+                      currentCity: _selectedCity.fullLabel,
+                      onSelected: (city) async {
+                        setState(() {
+                          _selectedCity = city;
+                          _areaSearchCenter = LatLng(city.lat, city.lng);
+                        });
+                        await _loadData();
+                        if (_mapMode) {
+                          _mapController.move(LatLng(city.lat, city.lng), 12.6);
+                        }
+                      },
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.forestSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _selectedCity.name,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                          ),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: AppColors.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.grey.shade700,
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => _openFilterSheet(shownCount),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: filterCount > 0 ? AppColors.primary : AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: filterCount > 0 ? AppColors.primary : AppColors.border),
+                  ),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: filterCount > 0 ? Colors.white : AppColors.primary,
+                  ),
+                ),
+                if (filterCount > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: const BoxDecoration(color: AppColors.accentGold, shape: BoxShape.circle),
+                      child: Text(
+                        '$filterCount',
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
-}
 
-class _SearchResultCard extends StatelessWidget {
-  final String name;
-  final String category;
-  final double rating;
-  final int reviews;
-  final String distance;
-  final String credits;
-  final String? networkImage;
-  final VoidCallback onTap;
+  Widget _buildQuickChipsRow() {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          _pillControl(
+            label: 'Sort: $_sortBy',
+            icon: Icons.swap_vert_rounded,
+            active: _sortBy != 'Recommended',
+            onTap: _openSortSheet,
+          ),
+          const SizedBox(width: 8),
+          _pillControl(
+            label: '${_totalCredits()} cr',
+            icon: Icons.bolt_rounded,
+            active: false,
+            onTap: () => showRolloverWalletSheet(
+              context,
+              creditStatus: _creditStatus,
+              onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ..._categories.map((cat) {
+            final selected = _selectedCategory.toLowerCase() == cat.toLowerCase();
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => setState(() => _selectedCategory = cat),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : AppColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+                  ),
+                  child: Text(
+                    cat,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 
-  const _SearchResultCard({
-    required this.name,
-    required this.category,
-    required this.rating,
-    required this.reviews,
-    required this.distance,
-    required this.credits,
-    this.networkImage,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _pillControl({
+    required String label,
+    required IconData icon,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: active ? AppColors.forestSoft : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? AppColors.primary : AppColors.border),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Image
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                width: 90,
-                height: 90,
-                color: Colors.grey.shade100,
-                child: (networkImage != null && networkImage!.isNotEmpty)
-                    ? Image.network(
-                        networkImage!.startsWith('http')
-                            ? networkImage!
-                            : 'https://api.movana.ec$networkImage',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Image.asset(
-                          'assets/ZenFlowStudio.png',
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Image.asset(
-                        'assets/ZenFlowStudio.png',
-                        fit: BoxFit.cover,
-                      ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            // Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: const TextStyle(
-                            color: Color(0xFF0B191D),
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const Icon(Icons.favorite_border, size: 20, color: Colors.grey),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    category,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.star, size: 16, color: Colors.amber),
-                      const SizedBox(width: 4),
-                      Text(
-                        rating.toString(),
-                        style: const TextStyle(
-                          color: Color(0xFF0B191D),
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        ' ($reviews)',
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text('•', style: TextStyle(color: Colors.grey)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          distance,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 13,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      credits,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            Icon(icon, size: 15, color: AppColors.primary),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _build14DayStrip() {
+    final now = DateTime.now();
+    return Container(
+      height: 68,
+      margin: const EdgeInsets.only(top: 8),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        itemCount: 14,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final dt = now.add(Duration(days: index));
+          final isSelected = _selectedDayOffset == index;
+          final isPreview = index >= 7;
+          final dayName = index == 0 ? 'TODAY' : DateFormat('EEE').format(dt).toUpperCase();
+          final dayNum = DateFormat('d').format(dt);
+
+          return GestureDetector(
+            onTap: () => setState(() => _selectedDayOffset = index),
+            child: Container(
+              width: 58,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary
+                    : isPreview
+                        ? AppColors.creamDark
+                        : AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.primary
+                      : isPreview
+                          ? AppColors.border
+                          : AppColors.borderLight,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    dayName,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: isSelected
+                          ? AppColors.cream
+                          : isPreview
+                              ? AppColors.textMuted
+                              : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        dayNum,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: isSelected
+                              ? Colors.white
+                              : isPreview
+                                  ? AppColors.textSecondary
+                                  : AppColors.primary,
+                        ),
+                      ),
+                      if (isPreview) ...[
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 11,
+                          color: isSelected ? AppColors.cream : AppColors.textMuted,
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildPreviewWindowBanner() {
+    final dt = DateTime.now().add(Duration(days: _selectedDayOffset));
+    final label = DateFormat('EEE, MMM d').format(dt);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.accentGoldLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.accentGold.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.visibility_outlined, size: 17, color: AppColors.accentGold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '14-Day Visibility ($label): Schedules are visible 14 days ahead. Instant booking opens 7 days prior.',
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildListDiscovery(List<_StudioSearchGroup> groups, bool isPreviewDay) {
+    if (groups.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 120),
+        children: [
+          const Icon(Icons.search_off_rounded, size: 52, color: AppColors.textMuted),
+          const SizedBox(height: 12),
+          Text(
+            'No partners matched in ${_selectedCity.name}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Try widening your time, credits, or category filters to see all available experiences.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () {
+              setState(() {
+                _selectedCategory = 'All';
+                _searchController.clear();
+                _savedOnly = false;
+                _timeRange = const RangeValues(4, 23);
+                _creditRange = const RangeValues(0, 20);
+                _maxDistanceKm = null;
+                _minSpots = 1;
+                _selectedAmenities.clear();
+              });
+            },
+            child: const Text('Reset Filters'),
+          ),
+        ],
+      );
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _loadData,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 150),
+        itemCount: groups.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 14),
+        itemBuilder: (context, index) => _buildStudioGroupCard(groups[index], isPreviewDay),
+      ),
+    );
+  }
+
+  Widget _buildStudioGroupCard(_StudioSearchGroup group, bool isPreviewDay) {
+    final studio = group.studio;
+    final studioId = int.tryParse('${studio['id'] ?? 0}') ?? 0;
+    final cover = ApiConstants.resolveMediaUrl(studio['cover_photo']?.toString());
+    final rating = double.tryParse('${studio['average_rating'] ?? 0}') ?? 0.0;
+    final reviews = int.tryParse('${studio['review_count'] ?? 0}') ?? 0;
+    final dist = double.tryParse('${studio['distance'] ?? ''}');
+    final isFav = studio['is_favorite'] == true;
+    final selectedDateLabel = _selectedDayOffset == 0
+        ? 'Today'
+        : DateFormat('EEE, MMM d').format(DateTime.now().add(Duration(days: _selectedDayOffset)));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Studio header image + summary (tappable -> StudioDetailsScreen)
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
+                      child: SizedBox(
+                        height: 138,
+                        width: double.infinity,
+                        child: cover.isNotEmpty
+                            ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder())
+                            : _placeholder(),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          studio['primary_category']?.toString() ?? 'Wellness',
+                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      right: 12,
+                      child: GestureDetector(
+                        onTap: () => _toggleFavoriteStudio(studio),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                            size: 18,
+                            color: isFav ? AppColors.error : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              studio['name']?.toString() ?? 'Partner Studio',
+                              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          const Icon(Icons.star_rounded, size: 15, color: AppColors.accentGold),
+                          const SizedBox(width: 3),
+                          Text(
+                            rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'New',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          ),
+                          if (dist != null)
+                            Text(' • ${dist.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '• ${studio['full_address'] ?? _selectedCity.fullLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (group.classes.isNotEmpty) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: group.classes.take(4).map((cls) {
+                  final credits = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
+                  final timeStr = _formatTime(cls['start_time']);
+                  final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
+                  final duration = cls['duration_minutes'] ?? 50;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.classDetails, arguments: cls['id']),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cls['name']?.toString() ?? 'Experience',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${cls['instructor_name'] ?? 'Specialist'} • $duration min • $spots spots left',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: isPreviewDay
+                                ? () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Preview only — booking opens 7 days before experience.')),
+                                    );
+                                  }
+                                : () => showInstantBookConfirmSheet(
+                                      context,
+                                      cls: cls,
+                                      studioName: studio['name']?.toString() ?? 'Partner',
+                                      studioAddress: studio['full_address']?.toString() ?? _selectedCity.fullLabel,
+                                      totalCredits: _totalCredits(),
+                                      dateLabel: selectedDateLabel,
+                                      timeStr: timeStr,
+                                      onBooked: _loadData,
+                                      onNeedCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                    ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: isPreviewDay ? AppColors.creamDark : AppColors.forestSoft,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: isPreviewDay ? AppColors.border : AppColors.primary.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isPreviewDay) ...[
+                                    const Icon(Icons.lock_outline_rounded, size: 12, color: AppColors.textMuted),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Text(
+                                    '$timeStr • $credits cr',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isPreviewDay ? AppColors.textMuted : AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: TextButton.icon(
+                onPressed: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
+                icon: const Icon(Icons.calendar_today_rounded, size: 15),
+                label: const Text('Show full partner schedule'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMapDiscovery(List<_StudioSearchGroup> groups, bool isPreviewDay) {
+    final pinGroups = groups.where((g) {
+      final lat = double.tryParse('${g.studio['latitude'] ?? ''}');
+      final lng = double.tryParse('${g.studio['longitude'] ?? ''}');
+      return lat != null && lng != null && lat != 0 && lng != 0;
+    }).toList();
+
+    final initialCenter = pinGroups.isNotEmpty
+        ? LatLng(
+            double.parse('${pinGroups.first.studio['latitude']}'),
+            double.parse('${pinGroups.first.studio['longitude']}'),
+          )
+        : LatLng(_selectedCity.lat, _selectedCity.lng);
+
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: initialCenter,
+            initialZoom: 12.6,
+            onPositionChanged: (pos, hasGesture) {
+              if (hasGesture) {
+                _areaSearchCenter = pos.center;
+              }
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'ec.movana.app',
+            ),
+            MarkerLayer(
+              markers: List.generate(pinGroups.length, (idx) {
+                final studio = pinGroups[idx].studio;
+                final lat = double.parse('${studio['latitude']}');
+                final lng = double.parse('${studio['longitude']}');
+                final selected = _activeStudioCarouselIndex == idx;
+
+                return Marker(
+                  point: LatLng(lat, lng),
+                  width: selected ? 52 : 42,
+                  height: selected ? 52 : 42,
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => _activeStudioCarouselIndex = idx);
+                      if (_carouselController.hasClients) {
+                        _carouselController.animateToPage(
+                          idx,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOut,
+                        );
+                      }
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.accentGold : AppColors.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${studio['start_credit'] ?? 2}c',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+        Positioned(
+          top: 12,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: GestureDetector(
+              onTap: _loadData,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 10, offset: const Offset(0, 3)),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.refresh_rounded, color: Colors.white, size: 15),
+                    SizedBox(width: 6),
+                    Text(
+                      'Search this area',
+                      style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (pinGroups.isNotEmpty)
+          Positioned(
+            bottom: 156,
+            left: 0,
+            right: 0,
+            height: 152,
+            child: PageView.builder(
+              controller: _carouselController,
+              itemCount: pinGroups.length,
+              onPageChanged: (idx) {
+                setState(() => _activeStudioCarouselIndex = idx);
+                final st = pinGroups[idx].studio;
+                final lat = double.tryParse('${st['latitude']}');
+                final lng = double.tryParse('${st['longitude']}');
+                if (lat != null && lng != null) {
+                  _mapController.move(LatLng(lat, lng), 13.5);
+                }
+              },
+              itemBuilder: (context, idx) {
+                final group = pinGroups[idx];
+                final st = group.studio;
+                final cover = ApiConstants.resolveMediaUrl(st['cover_photo']?.toString());
+                final rating = double.tryParse('${st['average_rating'] ?? 0}') ?? 0.0;
+                final dist = double.tryParse('${st['distance'] ?? ''}');
+                final studioId = int.tryParse('${st['id'] ?? 0}') ?? 0;
+
+                return GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.14),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: SizedBox(
+                            width: 102,
+                            height: double.infinity,
+                            child: cover.isNotEmpty
+                                ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder())
+                                : _placeholder(),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                st['name']?.toString() ?? 'Partner',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                st['full_address']?.toString() ?? _selectedCity.fullLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 14, color: AppColors.accentGold),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    rating > 0 ? rating.toStringAsFixed(1) : 'New',
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                  ),
+                                  if (dist != null)
+                                    Text(' • ${dist.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                                ],
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.forestSoft,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  'Show schedule (${group.classes.length}) ›',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.forestSoft, AppColors.creamDark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Center(child: Icon(Icons.spa_rounded, color: AppColors.primary, size: 28)),
+    );
+  }
+}
+
+class _StudioSearchGroup {
+  final Map<String, dynamic> studio;
+  final List<Map<String, dynamic>> classes;
+
+  _StudioSearchGroup({required this.studio, required this.classes});
 }

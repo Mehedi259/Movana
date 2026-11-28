@@ -28,6 +28,7 @@ class AppRoutes {
   static const String fitnessInterests = '/fitness-interests';
   static const String locationPreferences = '/location-preferences';
   static const String plans = '/plans';
+  static const String paymentMethods = '/payment-methods';
   static const String specialOffer = '/special-offer';
   static const String offerClaimed = '/offer-claimed';
   

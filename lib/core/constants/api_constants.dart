@@ -26,11 +26,28 @@ class ApiConstants {
   static const String subscriptionPlans = '$baseUrl/subscriptions/plans/';
   static const String creditPacks = '$baseUrl/subscriptions/credit-packs/';
   static const String subscribe = '$baseUrl/subscriptions/subscribe/';
+  static const String upgradePlan = '$baseUrl/subscriptions/upgrade/';
   static const String buyCredits = '$baseUrl/subscriptions/buy-credits/';
   static const String cancelSubscription = '$baseUrl/subscriptions/cancel/';
   static const String mySubscription = '$baseUrl/subscriptions/my-subscription/';
   static const String creditStatus = '$baseUrl/subscriptions/credit-status/';
   static const String creditHistory = '$baseUrl/subscriptions/credit-history/';
+
+  // Nuvei Ecuador (Paymentez) Payment Endpoints
+  static const String nuveiConfig = '$baseUrl/payments/config/';
+  static const String paymentCards = '$baseUrl/payments/cards/';
+  static const String addCardDirect = '$baseUrl/payments/cards/add/';
+  static const String saveCard = '$baseUrl/payments/cards/save/';
+  static String deleteCard(String token) =>
+      '$baseUrl/payments/cards/${Uri.encodeComponent(token)}/delete/';
+  static const String nuveiSubscribe = '$baseUrl/payments/subscribe/';
+  static const String nuveiUpgrade = '$baseUrl/payments/upgrade/';
+  static const String nuveiBuyCredits = '$baseUrl/payments/buy-credits/';
+  static const String nuveiLinkToPayInit = '$baseUrl/payments/link-to-pay/init/';
+  static const String nuveiVerify = '$baseUrl/payments/verify/';
+  static const String paymentTransactions = '$baseUrl/payments/transactions/';
+  static String paymentTxStatus(String devRef) =>
+      '$baseUrl/payments/transactions/$devRef/status/';
 
   // Bookings endpoints
   static const String bookClass = '$baseUrl/bookings/book/';

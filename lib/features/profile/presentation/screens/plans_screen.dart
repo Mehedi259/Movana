@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
 import '../../services/profile_service.dart';
 
 class PlansScreen extends StatefulWidget {
@@ -47,58 +48,39 @@ class _PlansScreenState extends State<PlansScreen> {
     }
   }
 
-  Future<void> _subscribeToPlan(int planId) async {
-    setState(() => _isActionLoading = true);
-    try {
-      await ProfileService.subscribeToPlan(planId);
-      await _loadData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Plan activated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isActionLoading = false);
+  Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
+    final pid = int.tryParse('${plan['id']}') ?? 1;
+    final hasActive = _mySubscription != null && _mySubscription?['status'] == 'active';
+    if (hasActive) {
+      await showUpgradePlanSheet(
+        context,
+        creditStatus: _creditStatus ?? {},
+        onSuccess: _loadData,
+      );
+      return;
     }
+    final price = double.tryParse('${plan['price'] ?? 0}') ?? 0.0;
+    await showNuveiCheckoutSheet(
+      context,
+      orderType: 'subscription',
+      itemLabel: '${plan['name'] ?? 'Plan'} Monthly Membership',
+      baseAmount: price,
+      planId: pid,
+      onSuccess: _loadData,
+    );
   }
 
-  Future<void> _buyPack(int packId, String packName) async {
-    setState(() => _isActionLoading = true);
-    try {
-      await ProfileService.buyCreditsPack(packId);
-      await _loadData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$packName added to your credit wallet!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isActionLoading = false);
-    }
+  Future<void> _buyPack(Map<String, dynamic> pack, String packName) async {
+    final packId = int.tryParse('${pack['id']}') ?? 1;
+    final price = double.tryParse('${pack['price'] ?? 0}') ?? 0.0;
+    await showNuveiCheckoutSheet(
+      context,
+      orderType: 'credit_pack',
+      itemLabel: '$packName Top-Up',
+      baseAmount: price,
+      packId: packId,
+      onSuccess: _loadData,
+    );
   }
 
   Future<void> _cancelPlan() async {
@@ -283,7 +265,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                 buttonText: isCurrent ? 'Current Plan' : 'Select Plan',
                                 isRecommended: (plan['slug']?.toString() == 'pro'),
                                 isCurrent: isCurrent,
-                                onTap: isCurrent ? () {} : () => _subscribeToPlan(pid),
+                                onTap: isCurrent ? () {} : () => _subscribeToPlan(Map<String, dynamic>.from(plan as Map)),
                               ),
                             );
                           }),
@@ -308,7 +290,6 @@ class _PlansScreenState extends State<PlansScreen> {
                             ),
                             itemBuilder: (context, idx) {
                               final pack = _packs[idx];
-                              final int packId = pack['id'];
                               final int cr = int.tryParse(pack['credits']?.toString() ?? '0') ?? 0;
                               final double pr = double.tryParse(pack['price']?.toString() ?? '0') ?? 0;
                               final per = cr > 0 ? (pr / cr).toStringAsFixed(2) : '0.00';
@@ -316,7 +297,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                 credits: '+$cr Credits',
                                 price: '\$${pr.toStringAsFixed(0)}',
                                 pricePerCredit: '(\$$per / credit)',
-                                onTap: () => _buyPack(packId, '+$cr Credits'),
+                                onTap: () => _buyPack(Map<String, dynamic>.from(pack as Map), '+$cr Credits'),
                               );
                             },
                           ),

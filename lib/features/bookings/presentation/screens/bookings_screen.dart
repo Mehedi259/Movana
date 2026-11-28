@@ -1,5 +1,7 @@
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_routes.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../reservation/services/booking_service.dart';
 
@@ -11,8 +13,9 @@ class BookingsScreen extends StatefulWidget {
 }
 
 class _BookingsScreenState extends State<BookingsScreen> {
-  int _selectedTab = 0;
+  int _selectedTab = 0; // 0 Upcoming, 1 Past, 2 Cancelled
   bool _isLoading = true;
+  String? _error;
   List<dynamic> _upcoming = [];
   List<dynamic> _past = [];
   List<dynamic> _cancelled = [];
@@ -24,619 +27,761 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   Future<void> _fetchBookings() async {
-    setState(() => _isLoading = true);
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await BookingService.getCategorizedBookings();
+      if (!mounted) return;
+      setState(() {
+        _upcoming = List<dynamic>.from(data['upcoming'] ?? []);
+        _past = List<dynamic>.from(data['past'] ?? []);
+        _cancelled = List<dynamic>.from(data['cancelled'] ?? []);
+        _isLoading = false;
+      });
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _upcoming = data['upcoming'] ?? [];
-          _past = data['past'] ?? [];
-          _cancelled = data['cancelled'] ?? [];
+          _error = e.toString().replaceAll('Exception: ', '');
           _isLoading = false;
         });
       }
-    } catch (e) {
-      print('Error fetching bookings: $e');
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _cancelBooking(int id) async {
+  Future<void> _cancelFree(Map<String, dynamic> item) async {
+    final id = int.tryParse('${item['id'] ?? 0}') ?? 0;
+    if (id == 0) return;
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Booking'),
-        content: const Text('Are you sure you want to cancel this booking?'),
+        backgroundColor: AppColors.background,
+        title: const Text('Free Cancellation (+12h)', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+        content: const Text(
+          'Cancel this reservation and return all spent credits immediately to your Movana wallet?',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('No'),
-          ),
-          TextButton(
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep Reservation')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(120, 40)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Yes', style: TextStyle(color: Colors.red)),
+            child: const Text('Cancel & Refund'),
           ),
         ],
       ),
     );
 
     if (confirm != true) return;
-
     setState(() => _isLoading = true);
     try {
       await BookingService.cancelBooking(id);
       await _fetchBookings();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking cancelled successfully'), backgroundColor: Colors.green),
+          const SnackBar(content: Text('Reservation cancelled & credits refunded.')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red),
-        );
         setState(() => _isLoading = false);
+        final msg = e.toString().replaceAll('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        if (msg.contains('12 hours') || msg.toLowerCase().contains('contact')) {
+          _showContactPartnerCancelSheet(item);
+        }
       }
     }
+  }
+
+  void _showCheckInPassSheet(Map<String, dynamic> item) {
+    final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+    final studio = item['studio'] is Map ? item['studio'] as Map : {};
+    final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
+    final className = cls['name']?.toString() ?? 'Experience';
+    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Movana Partner';
+    final address = studio['full_address']?.toString() ?? cls['location']?.toString() ?? 'Ecuador';
+    final date = cls['date']?.toString() ?? 'Scheduled';
+    final rawTime = (cls['start_time'] ?? '').toString();
+    final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(99))),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.forestMid],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.cream.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'ACTIVE CHECK-IN PASS • SYNCED TO PARTNER',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.cream),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      code,
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      className,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.cream),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$studioName • $date at $timeStr',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Show this check-in code at the partner front desk 10 minutes before your session begins.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final q = Uri.encodeComponent('$studioName $address');
+                        launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$q'), mode: LaunchMode.externalApplication);
+                      },
+                      icon: const Icon(Icons.directions_rounded, size: 17),
+                      label: const Text('Directions'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Done'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showContactPartnerCancelSheet(Map<String, dynamic> item) {
+    final studio = item['studio'] is Map ? item['studio'] as Map : {};
+    final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Partner Studio';
+    final phone = (studio['phone'] ?? '').toString().trim();
+    final email = (studio['email'] ?? '').toString().trim();
+    final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Less than 12 Hours Before Start',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Self-cancellation closes 12 hours prior to start time. Please contact $studioName directly regarding pass $code:',
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
+              ),
+              const SizedBox(height: 16),
+              if (phone.isNotEmpty) ...[
+                ElevatedButton.icon(
+                  onPressed: () {
+                    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                    final msg = Uri.encodeComponent('Hola $studioName, necesito ayuda con mi reserva Movana $code.');
+                    launchUrl(Uri.parse('https://wa.me/$digits?text=$msg'), mode: LaunchMode.externalApplication);
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  label: Text('WhatsApp $studioName ($phone)'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => launchUrl(Uri.parse('tel:$phone')),
+                  icon: const Icon(Icons.phone_outlined, size: 18),
+                  label: Text('Call Partner ($phone)'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (email.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => launchUrl(Uri.parse('mailto:$email?subject=Movana Booking $code')),
+                  icon: const Icon(Icons.email_outlined, size: 18),
+                  label: Text('Email $email'),
+                ),
+              if (phone.isEmpty && email.isEmpty)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.pushNamed(context, AppRoutes.contactSupport);
+                  },
+                  icon: const Icon(Icons.headset_mic_outlined, size: 18),
+                  label: const Text('Contact Movana Support'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showReviewSheet(Map<String, dynamic> item) {
+    final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+    final classId = int.tryParse('${cls['id'] ?? 0}') ?? 0;
+    final className = cls['name']?.toString() ?? 'Experience';
+    final specialist = cls['instructor_name']?.toString() ?? 'Specialist';
+
+    int partnerRating = 5;
+    int experienceRating = 5;
+    int specialistRating = 5;
+    final commentCtrl = TextEditingController();
+    bool submitting = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Rate $className',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
+                    Text(
+                      'With $specialist • 3-Part Movana Rating',
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
+                    _ratingRow('Partner Venue & Cleanliness', partnerRating, (v) => setSheet(() => partnerRating = v)),
+                    _ratingRow('Experience & Atmosphere', experienceRating, (v) => setSheet(() => experienceRating = v)),
+                    _ratingRow('Specialist & Coaching', specialistRating, (v) => setSheet(() => specialistRating = v)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: commentCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Share a note about your visit (optional)...',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              setSheet(() => submitting = true);
+                              final avg = ((partnerRating + experienceRating + specialistRating) / 3).round().clamp(1, 5);
+                              final formattedNote =
+                                  '[Partner: $partnerRating★ | Experience: $experienceRating★ | Specialist: $specialistRating★] ${commentCtrl.text.trim()}'.trim();
+                              try {
+                                await BookingService.submitReview(
+                                  classId: classId,
+                                  rating: avg,
+                                  comment: formattedNote,
+                                );
+                                if (ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(content: Text('Thank you! Your review has been published.')),
+                                  );
+                                }
+                              } catch (e) {
+                                setSheet(() => submitting = false);
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                                  );
+                                }
+                              }
+                            },
+                      child: submitting
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Text('Submit Review'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ratingRow(String label, int val, ValueChanged<int> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary)),
+          ),
+          Row(
+            children: List.generate(5, (idx) {
+              final star = idx + 1;
+              return GestureDetector(
+                onTap: () => onChanged(star),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Icon(
+                    star <= val ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: 24,
+                    color: AppColors.accentGold,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       extendBody: true,
-      backgroundColor: Colors.white,
+      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 2),
       body: SafeArea(
+        bottom: false,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    'Booking Details',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFF0B191D),
-                      fontSize: 18,
-                      fontFamily: 'Nunito Sans',
-                      fontWeight: FontWeight.w700,
-                      height: 1.11,
-                    ),
-                  ),
-                ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 14, 20, 12),
+              child: Text(
+                'Reservations',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                  color: AppColors.primary,
+                ),
               ),
             ),
-            
-            const SizedBox(height: 16),
-            
-            // Tab Bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 26),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TabItem(
-                      label: 'Upcoming',
-                      isSelected: _selectedTab == 0,
-                      onTap: () => setState(() => _selectedTab = 0),
-                    ),
-                  ),
-                  Expanded(
-                    child: _TabItem(
-                      label: 'Past',
-                      isSelected: _selectedTab == 1,
-                      onTap: () => setState(() => _selectedTab = 1),
-                    ),
-                  ),
-                  Expanded(
-                    child: _TabItem(
-                      label: 'Cancelled',
-                      isSelected: _selectedTab == 2,
-                      onTap: () => setState(() => _selectedTab = 2),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.creamDark,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    _segTab('Upcoming (${_upcoming.length})', 0),
+                    _segTab('Past (${_past.length})', 1),
+                    _segTab('Cancelled (${_cancelled.length})', 2),
+                  ],
+                ),
               ),
             ),
-            
-            const SizedBox(height: 24),
-            
-            // Content
+            const SizedBox(height: 12),
             Expanded(
-              child: _isLoading 
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F5238)))
-                : RefreshIndicator(
-                    onRefresh: _fetchBookings,
-                    color: const Color(0xFF0F5238),
-                    child: _selectedTab == 0
-                      ? _buildTabList(_upcoming, showCancel: true)
-                      : _selectedTab == 1
-                          ? _buildTabList(_past, showCancel: false)
-                          : _buildTabList(_cancelled, showCancel: false),
-                  ),
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                ElevatedButton(onPressed: _fetchBookings, child: const Text('Retry')),
+                              ],
+                            ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          color: AppColors.primary,
+                          onRefresh: _fetchBookings,
+                          child: _selectedTab == 0
+                              ? _buildUpcomingTab()
+                              : _selectedTab == 1
+                                  ? _buildPastTab()
+                                  : _buildCancelledTab(),
+                        ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: const CustomBottomNavBar(currentIndex: 2),
     );
   }
 
-  Widget _buildTabList(List<dynamic> list, {bool showCancel = false}) {
-    if (list.isEmpty) {
+  Widget _segTab(String label, int idx) {
+    final active = _selectedTab == idx;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTab = idx),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: active ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUpcomingTab() {
+    if (_upcoming.isEmpty) {
       return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: const [
-          SizedBox(height: 100),
-          Center(child: Text('No bookings found')),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(18)),
+                  child: const Icon(Icons.calendar_today_rounded, color: AppColors.primary, size: 28),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Time to book',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Your confirmed reservations and instant check-in passes appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => Navigator.pushNamed(context, AppRoutes.search),
+                  child: const Text('Start Exploring'),
+                ),
+              ],
+            ),
+          ),
+          if (_past.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const Text(
+              'Recent Past Visits',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
+            ),
+            const SizedBox(height: 10),
+            ..._past.take(5).map((item) => _pastItemTile(item as Map<String, dynamic>)),
+          ],
         ],
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
-      itemCount: list.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 16),
-      itemBuilder: (context, index) {
-        if (index == list.length) return const SizedBox(height: 100);
-        final item = list[index];
-        final studioClass = item['studio_class'] ?? {};
-        final studio = item['studio'] ?? (studioClass['studio'] is Map ? studioClass['studio'] : {});
-        final rawStatus = (item['status'] ?? item['computed_status'] ?? 'confirmed').toString().toLowerCase();
-        final displayStatus = rawStatus == 'completed'
-            ? 'Completed'
-            : rawStatus == 'cancelled'
-                ? 'Cancelled'
-                : 'Confirmed';
-        final creditsCount = item['credits_used'] ?? studioClass['price'] ?? studioClass['credit_cost'] ?? 0;
-        final studioAddr = studio['full_address'] ?? studioClass['location'] ?? studio['location'] ?? 'Quito, Ecuador';
-        final startTime = (studioClass['start_time'] ?? '').toString();
-        final formattedTime = startTime.length >= 5 ? startTime.substring(0, 5) : (startTime.isEmpty ? 'TBA' : startTime);
 
-        return _BookingCard(
-          id: item['id'] ?? 0,
-          classId: studioClass['id'] ?? 0,
-          className: studioClass['name']?.toString() ?? 'Class',
-          studioName: studio['name']?.toString() ?? studioClass['studio_name']?.toString() ?? 'Movana Studio',
-          date: studioClass['date']?.toString() ?? 'TBA',
-          time: formattedTime,
-          instructor: studioClass['instructor_name']?.toString() ?? 'Instructor',
-          location: studioAddr.toString(),
-          credits: '$creditsCount credits',
-          status: displayStatus,
-          showCancel: showCancel,
-          onCancel: () => _cancelBooking(item['id']),
-          onReview: displayStatus == 'Completed'
-              ? () async {
-                  await Navigator.pushNamed(
-                    context,
-                    '/review',
-                    arguments: {
-                      'classId': studioClass['id'],
-                      'className': studioClass['name']?.toString() ?? 'Class',
-                      'studioName': studio['name']?.toString() ?? 'Movana Studio',
-                      'instructor': studioClass['instructor_name']?.toString() ?? 'Instructor',
-                      'date': studioClass['date']?.toString() ?? '',
-                    },
-                  );
-                }
-              : null,
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+      itemCount: _upcoming.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, idx) {
+        final item = _upcoming[idx] as Map<String, dynamic>;
+        final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+        final studio = item['studio'] is Map ? item['studio'] as Map : {};
+        final canCancel = item['can_cancel'] == true;
+        final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
+        final creditsUsed = item['credits_used'] ?? cls['price'] ?? 0;
+        final rawTime = (cls['start_time'] ?? '').toString();
+        final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
+                    child: Text(
+                      '$code • Confirmed',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
+                  ),
+                  Text(
+                    '$creditsUsed cr',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                cls['name']?.toString() ?? 'Experience',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • ${cls['date'] ?? 'Upcoming'} at $timeStr',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Specialist: ${cls['instructor_name'] ?? 'Staff'} • ${studio['full_address'] ?? cls['location'] ?? 'Ecuador'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _showCheckInPassSheet(item),
+                      style: ElevatedButton.styleFrom(minimumSize: const Size(0, 42)),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                      label: const Text('Check-in Pass', style: TextStyle(fontSize: 12.5)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: canCancel ? () => _cancelFree(item) : () => _showContactPartnerCancelSheet(item),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 42),
+                        foregroundColor: canCancel ? AppColors.error : AppColors.accentGold,
+                        side: BorderSide(color: canCancel ? const Color(0xFFFECACA) : AppColors.accentGold.withValues(alpha: 0.45)),
+                      ),
+                      child: Text(
+                        canCancel ? 'Cancel (+12h Free)' : 'Contact Partner',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
   }
-}
 
-class _TabItem extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _TabItem({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          border: isSelected
-              ? const Border(
-                  bottom: BorderSide(
-                    width: 2,
-                    color: Color(0xFF0F5238),
-                  ),
-                )
-              : null,
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: isSelected ? const Color(0xFF0F5238) : const Color(0xFF707973),
-            fontSize: 14,
-            fontFamily: 'Lexend',
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-            height: 1.50,
-          ),
-        ),
-      ),
+  Widget _buildPastTab() {
+    if (_past.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 60, 24, 120),
+        children: const [
+          Icon(Icons.history_rounded, size: 48, color: AppColors.textMuted),
+          SizedBox(height: 10),
+          Center(child: Text('No past experiences yet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary))),
+        ],
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+      itemCount: _past.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, idx) => _pastItemTile(_past[idx] as Map<String, dynamic>),
     );
   }
-}
 
-class _BookingCard extends StatelessWidget {
-  final int id;
-  final int classId;
-  final String className;
-  final String studioName;
-  final String date;
-  final String time;
-  final String instructor;
-  final String location;
-  final String credits;
-  final String status;
-  final bool showCancel;
-  final VoidCallback? onCancel;
-  final VoidCallback? onReview;
+  Widget _pastItemTile(Map<String, dynamic> item) {
+    final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+    final studio = item['studio'] is Map ? item['studio'] as Map : {};
+    final credits = item['credits_used'] ?? cls['price'] ?? 0;
+    final rawTime = (cls['start_time'] ?? '').toString();
+    final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
 
-  const _BookingCard({
-    required this.id,
-    required this.classId,
-    required this.className,
-    required this.studioName,
-    required this.date,
-    required this.time,
-    required this.instructor,
-    required this.location,
-    required this.credits,
-    required this.status,
-    this.showCancel = false,
-    this.onCancel,
-    this.onReview,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x11000000),
-            blurRadius: 12,
-            offset: Offset(0, 2),
-            spreadRadius: 0,
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${cls['date'] ?? 'Completed'} • $timeStr',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  cls['name']?.toString() ?? 'Experience',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • $credits cr',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton(
+            onPressed: () => _showReviewSheet(item),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(96, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text('Review ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header with title and status
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    );
+  }
+
+  Widget _buildCancelledTab() {
+    if (_cancelled.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 60, 24, 120),
+        children: const [
+          Icon(Icons.event_busy_rounded, size: 48, color: AppColors.textMuted),
+          SizedBox(height: 10),
+          Center(child: Text('No cancelled reservations', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary))),
+        ],
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+      itemCount: _cancelled.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, idx) {
+        final item = _cancelled[idx] as Map<String, dynamic>;
+        final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
+        final studio = item['studio'] is Map ? item['studio'] as Map : {};
+        final refunded = item['credits_used'] ?? cls['price'] ?? 0;
+        return Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      className,
-                      style: const TextStyle(
-                        color: Color(0xFF191C1A),
-                        fontSize: 16,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w600,
-                        height: 1.38,
-                      ),
+                      cls['name']?.toString() ?? 'Experience',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
+                    const SizedBox(height: 3),
                     Text(
-                      studioName,
-                      style: const TextStyle(
-                        color: Color(0xFF404943),
-                        fontSize: 14,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w400,
-                        height: 1.43,
-                      ),
+                      '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • ${cls['date'] ?? ''}',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: status == 'Cancelled'
-                      ? const Color(0xFFFFDAD6)
-                      : status == 'Completed'
-                          ? const Color(0xFFE2E3DF)
-                          : const Color(0xFFD9E6DA),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: status == 'Cancelled'
-                            ? const Color(0xFFBA1A1A)
-                            : status == 'Completed'
-                                ? const Color(0xFF5B675E)
-                                : const Color(0xFF0F5238),
-                        fontSize: 12,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.60,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      status == 'Cancelled'
-                          ? Icons.cancel
-                          : status == 'Completed'
-                              ? Icons.done_all
-                              : Icons.check_circle,
-                      size: 14,
-                      color: status == 'Cancelled'
-                          ? const Color(0xFFBA1A1A)
-                          : status == 'Completed'
-                              ? const Color(0xFF5B675E)
-                              : const Color(0xFF0F5238),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 8),
-          
-          // Date & Time
-          Row(
-            children: [
-              const Icon(
-                Icons.calendar_today,
-                size: 16,
-                color: Color(0xFF404943),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$date · $time',
-                style: const TextStyle(
-                  color: Color(0xFF404943),
-                  fontSize: 14,
-                  fontFamily: 'Lexend',
-                  fontWeight: FontWeight.w400,
-                  height: 1.50,
-                ),
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 8),
-          
-          // Instructor
-          Row(
-            children: [
-              const Icon(
-                Icons.person,
-                size: 16,
-                color: Color(0xFF404943),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                instructor,
-                style: const TextStyle(
-                  color: Color(0xFF404943),
-                  fontSize: 14,
-                  fontFamily: 'Lexend',
-                  fontWeight: FontWeight.w400,
-                  height: 1.50,
-                ),
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 8),
-          
-          // Location
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.location_on,
-                size: 16,
-                color: Color(0xFF404943),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
                 child: Text(
-                  location,
-                  style: const TextStyle(
-                    color: Color(0xFF404943),
-                    fontSize: 14,
-                    fontFamily: 'Lexend',
-                    fontWeight: FontWeight.w400,
-                    height: 1.50,
-                  ),
+                  '+$refunded cr refunded',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
               ),
             ],
           ),
-          
-          const SizedBox(height: 8),
-          
-          // Credits Badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D6A4F),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              credits,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontFamily: 'Lexend',
-                fontWeight: FontWeight.w600,
-                height: 1.50,
-                letterSpacing: 0.60,
-              ),
-            ),
-          ),
-          
-          const SizedBox(height: 8),
-          
-          // View Map Button (Full Width)
-          SizedBox(
-            width: double.infinity,
-            child: GestureDetector(
-              onTap: () async {
-                final encodedLocation = Uri.encodeComponent(location);
-                final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$encodedLocation');
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri);
-                } else {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not open map.')),
-                    );
-                  }
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D6A4F),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x19000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                      spreadRadius: 0,
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(
-                      Icons.location_on,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'View Map',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w400,
-                        height: 1.50,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          
-          const SizedBox(height: 8),
-          
-          // Bottom Actions
-          Container(
-            padding: const EdgeInsets.only(top: 8),
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  width: 1,
-                  color: Color(0xFFE1E3DF),
-                ),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                GestureDetector(
-                  onTap: () {
-                    if (classId > 0) {
-                      Navigator.pushNamed(
-                        context, 
-                        '/class-details',
-                        arguments: classId,
-                      );
-                    }
-                  },
-                  child: Row(
-                    children: const [
-                      Text(
-                        'View Details',
-                        style: TextStyle(
-                          color: Color(0xFF0F5238),
-                          fontSize: 14,
-                          fontFamily: 'Lexend',
-                          fontWeight: FontWeight.w600,
-                          height: 1.50,
-                        ),
-                      ),
-                      SizedBox(width: 4),
-                      Icon(
-                        Icons.arrow_forward,
-                        size: 16,
-                        color: Color(0xFF0F5238),
-                      ),
-                    ],
-                  ),
-                ),
-                if (onReview != null)
-                  GestureDetector(
-                    onTap: onReview,
-                    child: const Text(
-                      'Leave Review ★',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFF0F5238),
-                        fontSize: 13,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                if (showCancel)
-                  GestureDetector(
-                    onTap: onCancel,
-                    child: const Text(
-                      'Cancel',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFFBA1A1A),
-                        fontSize: 14,
-                        fontFamily: 'Lexend',
-                        fontWeight: FontWeight.w400,
-                        height: 1.50,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
