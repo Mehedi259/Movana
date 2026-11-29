@@ -27,7 +27,14 @@ class AuthService {
         }),
       );
 
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
@@ -49,7 +56,14 @@ class AuthService {
         }),
       );
 
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
@@ -64,7 +78,14 @@ class AuthService {
         headers: _headers,
         body: json.encode({"email": email}),
       );
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
@@ -109,7 +130,14 @@ class AuthService {
         headers: _headers,
         body: json.encode({"email": email}),
       );
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
@@ -130,7 +158,14 @@ class AuthService {
           "otp": otp,
         }),
       );
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');
@@ -153,7 +188,14 @@ class AuthService {
           "new_password2": confirmNewPassword,
         }),
       );
-      return _processResponse(response);
+      final data = _processResponse(response);
+      if (data.containsKey('access') && data.containsKey('refresh')) {
+        await SharedPrefsHelper.saveTokens(
+          access: data['access'],
+          refresh: data['refresh'],
+        );
+      }
+      return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
       throw Exception('Failed to connect to server.');

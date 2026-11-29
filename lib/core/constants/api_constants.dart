@@ -56,6 +56,7 @@ class ApiConstants {
   static String cancelBooking(int id) => '$baseUrl/bookings/$id/cancel/';
 
   // Home/Studio Endpoints
+  static const String categories = '$baseUrl/studios/categories/';
   static const String classes = '$baseUrl/studios/classes/explore/';
   static String classesSearch(String query) =>
       '$baseUrl/studios/classes/explore/?search=${Uri.encodeQueryComponent(query)}';

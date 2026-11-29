@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
-import '../../../../shared/widgets/custom_button.dart';
 import '../../services/auth_service.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -14,54 +13,72 @@ class SignUpScreen extends StatefulWidget {
 class _SignUpScreenState extends State<SignUpScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _agreeToTerms = false;
+  bool _agreeToTerms = true;
   bool _isLoading = false;
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
   Future<void> _handleSignUp() async {
-    if (!_agreeToTerms) {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final pass = _passwordController.text;
+    final pass2 = _confirmPasswordController.text;
+
+    if (name.isEmpty || email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please agree to the terms and conditions')),
+        const SnackBar(content: Text('Please enter your full name and a valid email address')),
       );
       return;
     }
-    
-    if (_passwordController.text != _confirmPasswordController.text) {
+    if (pass.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password must be at least 6 characters')),
+      );
+      return;
+    }
+    if (pass != pass2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Passwords do not match')),
+      );
+      return;
+    }
+    if (!_agreeToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please agree to the Terms and Privacy Policy')),
       );
       return;
     }
 
     setState(() => _isLoading = true);
     try {
-      await AuthService.register(
-        email: _emailController.text.trim(),
-        name: _nameController.text.trim(),
-        password: _passwordController.text,
-        passwordConfirm: _confirmPasswordController.text,
+      final res = await AuthService.register(
+        email: email,
+        name: name,
+        password: pass,
+        passwordConfirm: pass2,
       );
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.pushNamed(
-          context, 
-          AppRoutes.verification, 
-          arguments: _emailController.text.trim(),
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      // If staging auto-activated (or tokens returned directly), enter Home immediately
+      if (res['auto_verified'] == true || res.containsKey('access')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Account created! Welcome to Movana Ecuador.')),
         );
+        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (route) => false);
+      } else {
+        Navigator.pushNamed(context, AppRoutes.verification, arguments: email);
       }
     } catch (e) {
       if (mounted) {
@@ -76,10 +93,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 0,
+        title: const Text('Create Account'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -87,204 +104,129 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Title
-              Text(
-                'Register Account',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Sign in with your email and password\nor social media to continue',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-              ),
-              const SizedBox(height: 32),
-              // Full Name Field
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  hintText: 'Your Name',
+              const Text(
+                'Join Movana Ecuador',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: AppColors.primary,
                 ),
               ),
-              const SizedBox(height: 20),
-              // Email Field
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                ),
+              const SizedBox(height: 6),
+              const Text(
+                'One membership for boutique Pilates, Yoga, Recovery, Spa & Fitness studios.',
+                style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45),
               ),
-              const SizedBox(height: 20),
-              // Phone Field
-              TextFormField(
-                controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Number',
-                  hintText: '+593 99 000 0000',
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.border),
                 ),
-              ),
-              const SizedBox(height: 20),
-              // Password Field
-              TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: () {
-                      setState(() => _obscurePassword = !_obscurePassword);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Confirm Password Field
-              TextFormField(
-                controller: _confirmPasswordController,
-                obscureText: _obscureConfirmPassword,
-                decoration: InputDecoration(
-                  labelText: 'Confirm Password',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureConfirmPassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: () {
-                      setState(() =>
-                          _obscureConfirmPassword = !_obscureConfirmPassword);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Terms Checkbox
-              Row(
-                children: [
-                  Checkbox(
-                    value: _agreeToTerms,
-                    onChanged: (value) {
-                      setState(() => _agreeToTerms = value ?? false);
-                    },
-                    activeColor: AppColors.primary,
-                  ),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        text: 'Agree with ',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        children: const [
-                          TextSpan(
-                            text: 'terms',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          TextSpan(text: ' and '),
-                          TextSpan(
-                            text: 'privacy',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
+                        hintText: 'Marco Vinueza',
+                        prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              // Sign Up Button
-              CustomButton(
-                text: 'Sign up',
-                onPressed: _handleSignUp,
-                isLoading: _isLoading,
-              ),
-              const SizedBox(height: 24),
-              // Or Divider
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      'Or',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        hintText: 'tu@correo.ec',
+                        prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
+                      ),
                     ),
-                  ),
-                  const Expanded(child: Divider()),
-                ],
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                            color: AppColors.textSecondary,
+                          ),
+                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _confirmPasswordController,
+                      obscureText: _obscureConfirmPassword,
+                      decoration: InputDecoration(
+                        labelText: 'Confirm Password',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                            color: AppColors.textSecondary,
+                          ),
+                          onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: _agreeToTerms,
+                          onChanged: (v) => setState(() => _agreeToTerms = v ?? true),
+                          activeColor: AppColors.primary,
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'I agree to Movana Ecuador Terms & LOPDP Privacy Policy',
+                            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _handleSignUp,
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Text('Create Account'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 24),
-              // Social Login Buttons
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _SocialButton(
-                    icon: Icons.g_mobiledata,
-                    onPressed: () {},
-                  ),
-                  const SizedBox(width: 16),
-                  _SocialButton(
-                    icon: Icons.apple,
-                    onPressed: () {},
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              // Sign In Link
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
+                  const Text(
                     'Already have an account? ',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
                   ),
                   TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    child: const Text('Sign in'),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Sign In'),
                   ),
                 ],
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SocialButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  const _SocialButton({
-    required this.icon,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        shape: BoxShape.circle,
-      ),
-      child: IconButton(
-        icon: Icon(icon, size: 32),
-        onPressed: onPressed,
       ),
     );
   }

@@ -25,6 +25,18 @@ class HomeService {
     }
   }
 
+  static Future<List<dynamic>> getCategories() async {
+    try {
+      final response = await http.get(
+        Uri.parse(ApiConstants.categories),
+        headers: {'Content-Type': 'application/json'},
+      );
+      return _processListResponse(response);
+    } catch (_) {
+      return [];
+    }
+  }
+
   static Future<List<dynamic>> getClasses() async {
     try {
       final response = await http.get(

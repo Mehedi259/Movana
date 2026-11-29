@@ -50,21 +50,18 @@ class _SearchScreenState extends State<SearchScreen> {
   int _activeStudioCarouselIndex = 0;
   LatLng? _areaSearchCenter;
 
-  static const List<String> _categories = [
+  static const List<String> _defaultCategories = [
     'All',
     'Pilates',
-    'Fisioterapia',
-    'Spa & Facial',
-    'Masajes',
     'Yoga',
-    'Gym',
-    'Cycling',
-    'Boxing',
-    'Dance',
-    'Bootcamp',
-    'Strength',
-    'Recovery',
+    'Fisioterapia',
+    'HIIT',
+    'Spinning',
+    'Boxeo',
+    'Spa & Recuperación',
+    'CrossFit',
   ];
+  List<String> _categories = List<String>.from(_defaultCategories);
 
   static const List<String> _amenityOptions = [
     'Lockers',
@@ -122,13 +119,25 @@ class _SearchScreenState extends State<SearchScreen> {
         (q.isNotEmpty && searchFromApi)
             ? SearchService.searchClasses(q).catchError((_) => <dynamic>[])
             : HomeService.getClasses().catchError((_) => <dynamic>[]),
+        HomeService.getCategories().catchError((_) => <dynamic>[]),
       ]);
 
       if (!mounted) return;
+      final rawCats = results[3] as List<dynamic>;
+      final dynamicCats = <String>['All'];
+      for (final c in rawCats) {
+        if (c is Map && c['name'] != null && c['is_active'] != false) {
+          final n = c['name'].toString().trim();
+          if (n.isNotEmpty && !dynamicCats.contains(n)) dynamicCats.add(n);
+        }
+      }
       setState(() {
         _creditStatus = results[0] as Map<String, dynamic>;
         _allStudios = List<dynamic>.from(results[1] as List<dynamic>);
         _allClasses = List<dynamic>.from(results[2] as List<dynamic>);
+        if (dynamicCats.length > 1) {
+          _categories = dynamicCats;
+        }
         _activeStudioCarouselIndex = 0;
         _isLoading = false;
       });

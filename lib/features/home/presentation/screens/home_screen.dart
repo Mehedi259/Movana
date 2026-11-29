@@ -26,20 +26,33 @@ class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> _classes = [];
   List<dynamic> _studios = [];
 
-  static const List<Map<String, dynamic>> _categories = [
+  static const List<Map<String, dynamic>> _defaultCategories = [
     {'label': 'Pilates', 'icon': Icons.self_improvement_rounded},
-    {'label': 'Fisioterapia', 'icon': Icons.healing_rounded},
-    {'label': 'Spa & Facial', 'icon': Icons.spa_rounded},
-    {'label': 'Masajes', 'icon': Icons.hot_tub_rounded},
     {'label': 'Yoga', 'icon': Icons.accessibility_new_rounded},
-    {'label': 'Gym', 'icon': Icons.fitness_center_rounded},
-    {'label': 'Cycling', 'icon': Icons.directions_bike_rounded},
-    {'label': 'Boxing', 'icon': Icons.sports_mma_rounded},
-    {'label': 'Dance', 'icon': Icons.music_note_rounded},
-    {'label': 'Bootcamp', 'icon': Icons.flash_on_rounded},
-    {'label': 'Strength', 'icon': Icons.sports_gymnastics_rounded},
-    {'label': 'Recovery', 'icon': Icons.water_drop_rounded},
+    {'label': 'Fisioterapia', 'icon': Icons.healing_rounded},
+    {'label': 'HIIT', 'icon': Icons.flash_on_rounded},
+    {'label': 'Spinning', 'icon': Icons.directions_bike_rounded},
+    {'label': 'Boxeo', 'icon': Icons.sports_mma_rounded},
+    {'label': 'Spa & Recuperación', 'icon': Icons.spa_rounded},
+    {'label': 'CrossFit', 'icon': Icons.fitness_center_rounded},
   ];
+  List<Map<String, dynamic>> _categories = List<Map<String, dynamic>>.from(_defaultCategories);
+
+  IconData _iconForCategory(String name) {
+    final l = name.toLowerCase();
+    if (l.contains('pilates')) return Icons.self_improvement_rounded;
+    if (l.contains('yoga')) return Icons.accessibility_new_rounded;
+    if (l.contains('fisio') || l.contains('physio')) return Icons.healing_rounded;
+    if (l.contains('hiit') || l.contains('bootcamp')) return Icons.flash_on_rounded;
+    if (l.contains('spin') || l.contains('cycl')) return Icons.directions_bike_rounded;
+    if (l.contains('box')) return Icons.sports_mma_rounded;
+    if (l.contains('spa') || l.contains('recup')) return Icons.spa_rounded;
+    if (l.contains('masaj')) return Icons.hot_tub_rounded;
+    if (l.contains('cross') || l.contains('gym') || l.contains('strength')) return Icons.fitness_center_rounded;
+    if (l.contains('dance') || l.contains('baile')) return Icons.music_note_rounded;
+    if (l.contains('swim') || l.contains('nata')) return Icons.pool_rounded;
+    return Icons.auto_awesome_rounded;
+  }
 
   @override
   void initState() {
@@ -69,9 +82,20 @@ class _HomeScreenState extends State<HomeScreen> {
           lat: _selectedCity.lat,
           lng: _selectedCity.lng,
         ).catchError((_) => <dynamic>[]),
+        HomeService.getCategories().catchError((_) => <dynamic>[]),
       ]);
 
       if (!mounted) return;
+      final rawCats = results[4] as List<dynamic>;
+      final mergedCats = <Map<String, dynamic>>[];
+      for (final c in rawCats) {
+        if (c is Map && c['name'] != null && c['is_active'] != false) {
+          final label = c['name'].toString().trim();
+          if (label.isNotEmpty) {
+            mergedCats.add({'label': label, 'icon': _iconForCategory(label)});
+          }
+        }
+      }
       final studios = List<dynamic>.from(results[3] as List<dynamic>);
       // Sort city-matching partners first, then `is_new == true`, then rating
       final cityLower = _selectedCity.name.toLowerCase();
@@ -106,6 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _creditStatus = results[1] as Map<String, dynamic>;
         _classes = classes;
         _studios = studios;
+        if (mergedCats.isNotEmpty) {
+          _categories = mergedCats;
+        }
         _isLoading = false;
       });
     } catch (e) {
