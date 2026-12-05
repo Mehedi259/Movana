@@ -13,17 +13,30 @@ class SignUpScreen extends StatefulWidget {
 class _SignUpScreenState extends State<SignUpScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _referralController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  String _selectedCountryCode = '+593';
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _agreeToTerms = true;
   bool _isLoading = false;
 
+  static const List<Map<String, String>> _countryCodes = [
+    {'flag': '🇪🇨', 'code': '+593'},
+    {'flag': '🇨🇴', 'code': '+57'},
+    {'flag': '🇵🇪', 'code': '+51'},
+    {'flag': '🇺🇸', 'code': '+1'},
+    {'flag': '🇪🇸', 'code': '+34'},
+  ];
+
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
+    _referralController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -32,6 +45,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _handleSignUp() async {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    final phoneTrim = _phoneController.text.trim();
+    final combinedPhone = phoneTrim.isEmpty
+        ? null
+        : (phoneTrim.startsWith('+') ? phoneTrim : '$_selectedCountryCode $phoneTrim');
+    final referralCode = _referralController.text.trim().toUpperCase();
     final pass = _passwordController.text;
     final pass2 = _confirmPasswordController.text;
 
@@ -67,6 +85,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
         name: name,
         password: pass,
         passwordConfirm: pass2,
+        phone: combinedPhone,
+        referralCode: referralCode.isEmpty ? null : referralCode,
       );
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -134,7 +154,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Full Name',
-                        hintText: 'Marco Vinueza',
+                        hintText: 'Maria Mora',
                         prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                       ),
                     ),
@@ -144,8 +164,58 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email Address',
-                        hintText: 'tu@correo.ec',
+                        hintText: 'maria.mora@movana.ec',
                         prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedCountryCode,
+                              items: _countryCodes
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                      value: c['code'],
+                                      child: Text('${c['flag']} ${c['code']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setState(() => _selectedCountryCode = v);
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'Phone Number',
+                              hintText: '123456789',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _referralController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'Invite / Referral Code (Optional)',
+                        hintText: 'e.g. MARC02',
+                        prefixIcon: Icon(Icons.card_giftcard_outlined, color: AppColors.primary),
                       ),
                     ),
                     const SizedBox(height: 14),

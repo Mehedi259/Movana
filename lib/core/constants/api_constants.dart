@@ -73,4 +73,10 @@ class ApiConstants {
   static const String favoriteClasses = '$baseUrl/studios/classes/favorites/';
   static String toggleFavoriteStudio(int id) => '$baseUrl/studios/$id/favorite/';
   static String toggleFavoriteClass(int id) => '$baseUrl/studios/classes/$id/favorite/';
+
+  // JWT Refresh, Email Change & Ecuador SRI Billing Info
+  static const String tokenRefresh = '$baseUrl/accounts/user/token/refresh/';
+  static const String requestEmailChange = '$baseUrl/accounts/user/request-email-change/';
+  static const String verifyEmailChange = '$baseUrl/accounts/user/verify-email-change/';
+  static const String billingInfo = '$baseUrl/payments/billing-info/';
 }

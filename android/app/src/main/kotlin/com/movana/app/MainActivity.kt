@@ -1,5 +1,6 @@
-package com.example.movana
+package com.movana.app
 
 import io.flutter.embedding.android.FlutterActivity
 
 class MainActivity : FlutterActivity()
+

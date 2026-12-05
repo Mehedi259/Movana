@@ -56,18 +56,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
           );
         }
       } else {
-        await AuthService.verifyOtp(email: email, otp: otp);
+        final data = await AuthService.verifyOtp(email: email, otp: otp);
         if (mounted) {
           setState(() => _isLoading = false);
+          final loggedIn = data['access'] != null && data['refresh'] != null;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Account verified! Please sign in.'),
+            SnackBar(
+              content: Text(
+                loggedIn
+                    ? 'Account verified! Welcome to Movana.'
+                    : 'Account verified! Please sign in.',
+              ),
               backgroundColor: Colors.green,
             ),
           );
           Navigator.pushNamedAndRemoveUntil(
             context,
-            AppRoutes.login,
+            loggedIn ? AppRoutes.home : AppRoutes.login,
             (route) => false,
           );
         }

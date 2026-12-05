@@ -99,6 +99,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _selectedCity = matchEcuadorCity(argCity ?? locPrefs['city']?.toString());
     _areaSearchCenter = LatLng(_selectedCity.lat, _selectedCity.lng);
     await _loadData();
+    if (widget.initialArgs?['openFilters'] == true && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openFilterSheet(_buildFilteredGroups().length);
+      });
+    }
   }
 
   Future<void> _loadData({bool searchFromApi = false}) async {
@@ -242,7 +247,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       final price = double.tryParse('${c['price'] ?? 0}') ?? 0.0;
-      if (price < _creditRange.start || price > _creditRange.end) continue;
+      if (price < _creditRange.start || (_creditRange.end < 20 && price > _creditRange.end)) continue;
 
       final startHr = _parseStartHour(c['start_time']);
       if (startHr < _timeRange.start || startHr > _timeRange.end) continue;
@@ -288,7 +293,7 @@ class _SearchScreenState extends State<SearchScreen> {
         final anyDateMatches = _allClasses.whereType<Map<String, dynamic>>().where((c) {
           if (int.tryParse('${c['studio'] ?? 0}') != sid) return false;
           final price = double.tryParse('${c['price'] ?? 0}') ?? 0.0;
-          if (price < _creditRange.start || price > _creditRange.end) return false;
+          if (price < _creditRange.start || (_creditRange.end < 20 && price > _creditRange.end)) return false;
           if (catLower != 'all') {
             final cc = (c['category'] ?? studio['primary_category'] ?? '').toString().toLowerCase();
             final cn = (c['name'] ?? '').toString().toLowerCase();
@@ -427,27 +432,57 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: ListView(
                         padding: const EdgeInsets.all(20),
                         children: [
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: saved,
-                            activeThumbColor: AppColors.primary,
-                            onChanged: (v) => setSheet(() => saved = v),
-                            title: const Text(
-                              'Saved Places only',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border),
                             ),
-                            subtitle: const Text('Show partners you favorited'),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Saved Places only',
+                                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Show partners you favorited',
+                                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Switch.adaptive(
+                                  value: saved,
+                                  activeThumbColor: AppColors.primary,
+                                  onChanged: (v) => setSheet(() => saved = v),
+                                ),
+                              ],
+                            ),
                           ),
                           const Divider(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Start time', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
-                              Text(
-                                '${timeR.start.round().toString().padLeft(2, '0')}:00 – ${timeR.end.round().toString().padLeft(2, '0')}:00',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
-                              ),
-                            ],
+                          Builder(
+                            builder: (_) {
+                              final timeIsAny = timeR.start <= 4 && timeR.end >= 23;
+                              final timeLabel = timeIsAny
+                                  ? 'Any'
+                                  : '${timeR.start.round().toString().padLeft(2, '0')}:00 – ${timeR.end.round().toString().padLeft(2, '0')}:00';
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Start time', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                                  Text(
+                                    timeLabel,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                           RangeSlider(
                             values: timeR,
@@ -458,15 +493,22 @@ class _SearchScreenState extends State<SearchScreen> {
                             onChanged: (v) => setSheet(() => timeR = v),
                           ),
                           const Divider(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Credits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
-                              Text(
-                                '${credR.start.round()} – ${credR.end.round()} cr',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
-                              ),
-                            ],
+                          Builder(
+                            builder: (_) {
+                              final credIsAny = credR.start <= 0 && credR.end >= 20;
+                              final maxLbl = credR.end >= 20 ? '20+ cr' : '${credR.end.round()} cr';
+                              final credLabel = credIsAny ? 'Any' : '${credR.start.round()} – $maxLbl';
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Credits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                                  Text(
+                                    credLabel,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                           RangeSlider(
                             values: credR,
@@ -542,25 +584,28 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     Container(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        border: Border(top: BorderSide(color: AppColors.border)),
+                      decoration: const BoxDecoration(
+                        color: AppColors.background,
+                        border: Border(top: BorderSide(color: AppColors.borderLight)),
                       ),
-                      child: ElevatedButton(
-                        onPressed: () {
-                          setState(() {
-                            _savedOnly = saved;
-                            _timeRange = timeR;
-                            _creditRange = credR;
-                            _maxDistanceKm = maxDist;
-                            _minSpots = minSpots;
-                            _selectedAmenities
-                              ..clear()
-                              ..addAll(amenities);
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        child: Text('Apply Filters ($currentCount partners shown)'),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              _savedOnly = saved;
+                              _timeRange = timeR;
+                              _creditRange = credR;
+                              _maxDistanceKm = maxDist;
+                              _minSpots = minSpots;
+                              _selectedAmenities
+                                ..clear()
+                                ..addAll(amenities);
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          child: Text('Apply Filters ($currentCount partners shown)'),
+                        ),
                       ),
                     ),
                   ],
@@ -854,7 +899,11 @@ class _SearchScreenState extends State<SearchScreen> {
             onTap: () => showRolloverWalletSheet(
               context,
               creditStatus: _creditStatus,
-              onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+              onAddCredits: () => showAddCreditsSheet(
+                context,
+                isActiveSubscription: _creditStatus['is_active'] == true,
+                onSuccess: _loadData,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -922,7 +971,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final now = DateTime.now();
     return Container(
       height: 68,
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
@@ -1327,9 +1376,10 @@ class _SearchScreenState extends State<SearchScreen> {
           )
         : LatLng(_selectedCity.lat, _selectedCity.lng);
 
-    return Stack(
-      children: [
-        FlutterMap(
+    return ClipRect(
+      child: Stack(
+        children: [
+          FlutterMap(
           mapController: _mapController,
           options: MapOptions(
             initialCenter: initialCenter,
@@ -1529,10 +1579,11 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                 );
-              },
+                },
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 

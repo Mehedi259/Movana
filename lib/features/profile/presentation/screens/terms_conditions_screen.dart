@@ -7,168 +7,93 @@ class TermsConditionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Terms & Conditions'),
+        backgroundColor: AppColors.background,
+        title: const Text(
+          'Términos y Condiciones',
+          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800),
+        ),
         centerTitle: true,
+        iconTheme: const IconThemeData(color: AppColors.primary),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: const [
-          _ExpandableSection(
-            title: '1. Acceptance of Terms',
-            content: '''By accessing and using Movana's services, you accept and agree to be bound by these Terms and Conditions.
-
-If you do not agree to these terms, you may not use our services. We reserve the right to modify these terms at any time, and your continued use constitutes acceptance of any changes.
-
-These terms apply to all users of the service, including browsers, customers, and contributors of content.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '2. Account Registration',
-            content: '''To use our services, you must:
-
-• Be at least 18 years old
-• Provide accurate and complete information
-• Maintain the security of your account
-• Notify us immediately of any unauthorized use
-• Accept responsibility for all activities under your account
-
-You may not:
-• Share your account credentials
-• Create multiple accounts
-• Use another person's account
-• Impersonate any person or entity''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '3. Booking and Payments',
-            content: '''When booking classes through Movana:
-
-• All bookings are subject to availability
-• Payment is required at the time of booking
-• Prices are subject to change without notice
-• You are responsible for all charges incurred
-• Credits are non-refundable and non-transferable
-• Promotional offers may have specific terms
-
-Cancellation Policy:
-• Cancel up to 12 hours before class for full credit
-• Late cancellations forfeit 50% of credits
-• No-shows forfeit 100% of credits''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '4. User Conduct',
-            content: '''You agree to use our services only for lawful purposes. You must not:
-
-• Violate any laws or regulations
-• Infringe on intellectual property rights
-• Transmit harmful or malicious code
-• Harass, abuse, or harm others
-• Interfere with the service's operation
-• Attempt unauthorized access to systems
-• Use automated systems to access the service
-• Collect user information without consent
-
-Violations may result in account suspension or termination.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '5. Intellectual Property',
-            content: '''All content on Movana, including:
-
-• Text, graphics, logos, and images
-• Software and source code
-• Trademarks and service marks
-• Design and layout
-
-...is owned by Movana or its licensors and protected by copyright, trademark, and other intellectual property laws.
-
-You may not reproduce, distribute, modify, or create derivative works without our express written permission.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '6. Liability and Disclaimers',
-            content: '''Movana provides services "as is" without warranties of any kind.
-
-We are not liable for:
-• Injuries sustained during fitness activities
-• Loss or damage to personal property
-• Service interruptions or errors
-• Actions of third-party studios or instructors
-• Indirect, incidental, or consequential damages
-
-You assume all risks associated with fitness activities. Consult a physician before beginning any exercise program.
-
-Our total liability shall not exceed the amount you paid for services in the past 12 months.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '7. Indemnification',
-            content: '''You agree to indemnify and hold harmless Movana, its officers, directors, employees, and agents from any claims, damages, losses, or expenses arising from:
-
-• Your use of the services
-• Your violation of these terms
-• Your violation of any rights of others
-• Your conduct in connection with the services
-
-This indemnification obligation survives termination of your account.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '8. Termination',
-            content: '''We may terminate or suspend your account at any time for:
-
-• Violation of these terms
-• Fraudulent or illegal activity
-• Abuse of the service
-• Non-payment of fees
-• Any other reason at our discretion
-
-Upon termination:
-• Your right to use the service ceases immediately
-• Unused credits are forfeited
-• We may delete your account and data
-• Certain provisions of these terms survive termination''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '9. Dispute Resolution',
-            content: '''Any disputes arising from these terms or your use of our services shall be resolved through:
-
-1. Good faith negotiation between parties
-2. Competent courts or arbitration centers in Quito, República del Ecuador
-3. Governed by the laws of the República del Ecuador
-
-MOVANA GROUP S.A. (RUC: 1792769507001) administers the Movana.ec platform.''',
-          ),
-          SizedBox(height: 12),
-          _ExpandableSection(
-            title: '10. General Provisions',
-            content: '''Governing Law: These terms are governed by the laws of the República del Ecuador.
-
-Severability: If any provision is found invalid, the remaining provisions remain in effect.
-
-Entire Agreement: These terms constitute the entire agreement between you and MOVANA GROUP S.A.
-
-No Waiver: Our failure to enforce any right does not waive that right.
-
-Assignment: You may not assign these terms. We may assign them without notice.
-
-Contact: For questions about these terms, contact admin@movana.ec''',
-          ),
-          SizedBox(height: 24),
           Text(
-            'Last Updated: October 30, 2026',
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 12,
-              fontStyle: FontStyle.italic,
-            ),
-            textAlign: TextAlign.center,
+            'TÉRMINOS Y CONDICIONES GENERALES DE USO Y CONTRATACIÓN – MOVANA.EC',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
           ),
-          SizedBox(height: 40),
+          SizedBox(height: 4),
+          Text(
+            'Última actualización: 30 de octubre de 2026',
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'La Plataforma web Movana.ec y sus aplicaciones móviles oficiales, los cobros, la facturación y la prestación operativa de los servicios son administrados y comercializados por MOVANA GROUP S.A. (RUC: 1792769507001), compañía legalmente constituida en la República del Ecuador, representada por su Gerente General y Fundador, Marco Aurelio Vinueza Suarez.',
+            style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.5),
+          ),
+          SizedBox(height: 16),
+          _ExpandableSection(
+            title: '1. Naturaleza del Servicio (Plataforma de Intermediación)',
+            content: '''Movana es una plataforma tecnológica que conecta a usuarios con centros deportivos, gimnasios, academias, estudios de bienestar, entrenadores e instructores independientes ("Estudios Aliados").
+
+• Intermediario tecnológico: Movana Group S.A. actúa estrictamente como intermediario y facilitador tecnológico. No es un gimnasio, club deportivo ni centro de acondicionamiento físico.
+• Prestación del servicio final: Cada clase, sesión o servicio deportivo reservado es ejecutado bajo la total y exclusiva responsabilidad del Estudio Aliado elegido por el usuario.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '2. Cuenta de Usuario y Elegibilidad',
+            content: '''• Uso personal e intransferible: La cuenta es individual. Queda prohibido revender, ceder o transferir cupos, reservas o créditos a terceros.
+• Capacidad legal: El usuario declara tener al menos dieciocho (18) años de edad y plena capacidad jurídica para contratar en la República del Ecuador.
+• Responsabilidad de credenciales: El usuario es el único responsable de la seguridad y confidencialidad de su contraseña.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '3. Sistema de Créditos y Política de Rollover (hasta 70%)',
+            content: '''• Valor de las reservas: El costo en créditos por clase varía según el Estudio Aliado, disciplina, equipamiento, horario y demanda.
+• Naturaleza jurídica: Los créditos son fichas digitales de acceso interno a la Plataforma. Carecen de valor monetario fuera de Movana.ec y no son reembolsables en dinero.
+• Política de Rollover: Al término de cada ciclo mensual, el usuario activo podrá acumular hasta un máximo del 70% de los créditos del plan de ese mes hacia el ciclo inmediato posterior, siempre que su suscripción se renueve de forma continua.
+• Pérdida por cancelación: Al pausar o cancelar la suscripción mensual, los créditos remanentes expiran definitivamente al finalizar el período prepagado.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '4. Canales Exclusivos de Pago y Facturación SRI',
+            content: '''Movana no acepta transferencias bancarias manuales, depósitos en ventanilla ni dinero en efectivo.
+
+• Pasarelas electrónicas certificadas PCI-DSS (Nuvei Ecuador / Paymentez) para tarjetas de crédito y débito, y compras In-App en iOS / Android.
+• Facturación legal: Toda transacción será facturada por MOVANA GROUP S.A. (RUC: 1792769507001) emitiendo el comprobante electrónico válido conforme a las resoluciones del Servicio de Rentas Internas (SRI) del Ecuador (Base USD + 15% IVA).''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '5. Reservas, Cancelaciones y Penalidades',
+            content: '''• Gestión centralizada: Todas las reservas, cambios o cancelaciones deben realizarse únicamente a través de Movana.
+• Ventana de cancelación anticipada: Cancelar con al menos 12 horas de anticipación reembolsa el 100% de los créditos de forma inmediata.
+• Inasistencias (No-Show) y cancelación tardía: Cancelar fuera de la ventana o no asistir debita los créditos reservados.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '6. Deslinde de Responsabilidad y Exención Médica',
+            content: '''• La actividad física involucra riesgos intrínsecos de lesiones corporales. Es responsabilidad exclusiva del usuario consultar con su médico antes de entrenar.
+• Ni Movana Group S.A. ni Marco Aurelio Vinueza Suarez serán responsables por accidentes, lesiones o pérdidas ocurridas dentro de las instalaciones de los Estudios Aliados.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '7. Reglas de Conducta y Cancelación de Membresías',
+            content: '''• En los Estudios Aliados, el usuario se obliga a respetar horarios, normas de higiene y tratar con respeto a instructores y miembros.
+• El usuario puede cancelar su membresía web desde su perfil antes de la fecha de corte sin penalidades.''',
+          ),
+          SizedBox(height: 12),
+          _ExpandableSection(
+            title: '8. Propiedad Intelectual, Legislación y Contacto',
+            content: '''• La marca Movana, logotipos, diseños y el dominio Movana.ec son propiedad exclusiva de Marco Aurelio Vinueza Suarez, licenciados a MOVANA GROUP S.A.
+• Legislación Aplicable: República del Ecuador.
+• Razón Social: MOVANA GROUP S.A. (RUC: 1792769507001)
+• Representante Legal: Marco Aurelio Vinueza Suarez
+• Sitio Web: https://movana.ec
+• Soporte y Facturación: contacto@movana.ec / admin@movana.ec''',
+          ),
         ],
       ),
     );
@@ -189,25 +114,21 @@ class _ExpandableSection extends StatefulWidget {
 }
 
 class _ExpandableSectionState extends State<_ExpandableSection> {
-  bool _isExpanded = false;
+  bool _isExpanded = true;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
           InkWell(
-            onTap: () {
-              setState(() {
-                _isExpanded = !_isExpanded;
-              });
-            },
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -216,13 +137,14 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
                     child: Text(
                       widget.title,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),
                   Icon(
-                    _isExpanded ? Icons.expand_less : Icons.expand_more,
+                    _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                     color: AppColors.primary,
                   ),
                 ],
@@ -234,10 +156,10 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(
                 widget.content,
-                style: TextStyle(
-                  fontSize: 14,
+                style: const TextStyle(
+                  fontSize: 13.5,
                   color: AppColors.textSecondary,
-                  height: 1.6,
+                  height: 1.55,
                 ),
               ),
             ),

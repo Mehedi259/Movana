@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
+import '../../../home/services/home_service.dart';
 import '../../../studio/services/studio_service.dart';
 import '../../../favorites/services/favorites_service.dart';
 
@@ -23,6 +25,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
   bool _isBooked = false;
   String? _error;
   Map<String, dynamic>? _classData;
+  Map<String, dynamic> _creditStatus = {};
 
   @override
   void initState() {
@@ -44,9 +47,15 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
         _isLoading = true;
         _error = null;
       });
-      final data = await StudioService.getClassDetails(widget.classId!);
+      final results = await Future.wait([
+        StudioService.getClassDetails(widget.classId!),
+        HomeService.getCreditStatus().catchError((_) => <String, dynamic>{}),
+      ]);
+      final data = results[0];
+      if (!mounted) return;
       setState(() {
         _classData = data;
+        _creditStatus = results[1];
         _isFavorite = data['is_favorite'] ?? false;
         _isLoading = false;
       });
@@ -469,36 +478,66 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                         ),
                       ),
                       Expanded(
-                        child: ElevatedButton(
-                          onPressed: _isBooked
-                              ? null
-                              : () async {
-                                  final res = await Navigator.pushNamed(
-                                    context, 
-                                    AppRoutes.reservation, 
-                                    arguments: widget.classId,
-                                  );
-                                  if (res == true && mounted) {
-                                    setState(() {
-                                      _isBooked = true;
-                                    });
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _isBooked ? const Color(0xFFE2E3DF) : AppColors.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            _isBooked ? 'Reserved' : 'Reserve',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: _isBooked ? const Color(0xFF5B675E) : Colors.white,
-                            ),
-                          ),
+                        child: Builder(
+                          builder: (context) {
+                            final isActiveSub = _creditStatus['is_active'] == true;
+                            final hasPrevSub = _creditStatus['has_previous_subscription'] == true;
+                            final totalCr = int.tryParse('${_creditStatus['total_available'] ?? 0}') ?? 0;
+                            final neededCr = price.toInt();
+                            final hasEnoughCr = totalCr >= neededCr;
+                            final canBookNow = !_isBooked && isActiveSub && hasEnoughCr;
+
+                            String btnLabel;
+                            if (_isBooked) {
+                              btnLabel = 'Reserved';
+                            } else if (!isActiveSub) {
+                              btnLabel = hasPrevSub ? 'Resubscribe to book' : 'Subscribe to book';
+                            } else if (!hasEnoughCr) {
+                              btnLabel = 'Upgrade plan to book';
+                            } else {
+                              btnLabel = 'Reserve';
+                            }
+
+                            return ElevatedButton(
+                              onPressed: _isBooked
+                                  ? null
+                                  : canBookNow
+                                      ? () async {
+                                          final res = await Navigator.pushNamed(
+                                            context,
+                                            AppRoutes.reservation,
+                                            arguments: widget.classId,
+                                          );
+                                          if (res == true && mounted) {
+                                            setState(() {
+                                              _isBooked = true;
+                                            });
+                                            _fetchClassDetails();
+                                          }
+                                        }
+                                      : () => showUpgradePlanSheet(
+                                            context,
+                                            creditStatus: _creditStatus,
+                                            onSuccess: _fetchClassDetails,
+                                          ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: canBookNow ? AppColors.primary : const Color(0xFFE2E3DF),
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                btnLabel,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: canBookNow ? 16 : 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: canBookNow ? Colors.white : const Color(0xFF5B675E),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],

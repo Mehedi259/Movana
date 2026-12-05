@@ -1,23 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/shared_prefs_helper.dart';
 
 class HomeService {
-  static Future<Map<String, String>> _getHeaders() async {
-    final token = await SharedPrefsHelper.getAccessToken();
-    return {
-      'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-  }
-
   static Future<Map<String, dynamic>> getCreditStatus() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.creditStatus),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.creditStatus));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -27,9 +17,9 @@ class HomeService {
 
   static Future<List<dynamic>> getCategories() async {
     try {
-      final response = await http.get(
+      final response = await ApiClient.get(
         Uri.parse(ApiConstants.categories),
-        headers: {'Content-Type': 'application/json'},
+        authenticated: false,
       );
       return _processListResponse(response);
     } catch (_) {
@@ -39,10 +29,7 @@ class HomeService {
 
   static Future<List<dynamic>> getClasses() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.classes),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.classes));
       return _processListResponse(response);
     } catch (e) {
       _handleException(e);
@@ -59,14 +46,13 @@ class HomeService {
       final uri = Uri.parse(
         '${ApiConstants.allStudios}?latitude=$targetLat&longitude=$targetLng',
       );
-      final response = await http.get(uri, headers: await _getHeaders());
+      final response = await ApiClient.get(uri);
       if (response.statusCode == 200) {
         return _processListResponse(response);
       }
       // Fallback to /studios/nearby/ anchored around Quito / saved prefs
-      final fallback = await http.get(
+      final fallback = await ApiClient.get(
         Uri.parse(ApiConstants.nearbyStudios(targetLat, targetLng, 20000)),
-        headers: await _getHeaders(),
       );
       return _processListResponse(fallback);
     } catch (e) {

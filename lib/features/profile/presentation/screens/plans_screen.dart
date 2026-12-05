@@ -118,7 +118,7 @@ class _PlansScreenState extends State<PlansScreen> {
     final activePlanId = activePlan is Map ? activePlan['id'] : null;
     final activePlanName = activePlan is Map
         ? (activePlan['name']?.toString() ?? 'Active Plan')
-        : 'No Active Plan';
+        : null;
     final planTotal = activePlan is Map ? (activePlan['credits_per_month'] ?? 1) : 1;
     final double ratio = planTotal > 0 ? (planCredits / planTotal).clamp(0.0, 1.0).toDouble() : 0.0;
 
@@ -161,21 +161,22 @@ class _PlansScreenState extends State<PlansScreen> {
                                     'Current Balance',
                                     style: TextStyle(color: Colors.white70, fontSize: 14),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      activePlanName.toUpperCase(),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                  if (activePlanName != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        activePlanName.toUpperCase(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
-                                  ),
                                 ],
                               ),
                               const SizedBox(height: 8),

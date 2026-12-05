@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
+import '../../../home/services/home_service.dart';
 import '../../../reservation/services/booking_service.dart';
 
 class BookingsScreen extends StatefulWidget {
@@ -19,6 +21,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   List<dynamic> _upcoming = [];
   List<dynamic> _past = [];
   List<dynamic> _cancelled = [];
+  Map<String, dynamic> _creditStatus = {};
 
   @override
   void initState() {
@@ -34,12 +37,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
       });
     }
     try {
-      final data = await BookingService.getCategorizedBookings();
+      final results = await Future.wait([
+        BookingService.getCategorizedBookings(),
+        HomeService.getCreditStatus().catchError((_) => <String, dynamic>{}),
+      ]);
+      final data = results[0];
       if (!mounted) return;
       setState(() {
         _upcoming = List<dynamic>.from(data['upcoming'] ?? []);
         _past = List<dynamic>.from(data['past'] ?? []);
         _cancelled = List<dynamic>.from(data['cancelled'] ?? []);
+        _creditStatus = results[1];
         _isLoading = false;
       });
     } catch (e) {
@@ -510,6 +518,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Widget _buildUpcomingTab() {
     if (_upcoming.isEmpty) {
+      final isActive = _creditStatus['is_active'] == true;
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
@@ -530,8 +539,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  'Time to book',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary),
+                  "You don't have any upcoming reservations",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -541,8 +551,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
-                  onPressed: () => Navigator.pushNamed(context, AppRoutes.search),
-                  child: const Text('Start Exploring'),
+                  onPressed: isActive
+                      ? () => Navigator.pushNamed(context, AppRoutes.search)
+                      : () => showUpgradePlanSheet(
+                            context,
+                            creditStatus: _creditStatus,
+                            onSuccess: _fetchBookings,
+                          ),
+                  child: Text(isActive ? 'Start Exploring' : 'Subscribe'),
                 ),
               ],
             ),
@@ -662,7 +678,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
         children: const [
           Icon(Icons.history_rounded, size: 48, color: AppColors.textMuted),
           SizedBox(height: 10),
-          Center(child: Text('No past experiences yet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary))),
+          Center(
+            child: Text(
+              "You don't have any past reservations at this moment",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+          ),
         ],
       );
     }
@@ -732,7 +754,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
         children: const [
           Icon(Icons.event_busy_rounded, size: 48, color: AppColors.textMuted),
           SizedBox(height: 10),
-          Center(child: Text('No cancelled reservations', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary))),
+          Center(
+            child: Text(
+              "You don't have any cancelled reservations at this moment",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+          ),
         ],
       );
     }

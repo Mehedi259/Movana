@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../shared/widgets/movana_sheets.dart';
+import '../../../home/services/home_service.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   const ClassDetailsScreen({super.key});
@@ -12,8 +14,22 @@ class ClassDetailsScreen extends StatefulWidget {
 class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   bool _isFavorite = false;
   bool _isReserved = false;
+  Map<String, dynamic> _creditStatus = {};
   final PageController _pageController = PageController();
   int _currentPage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCredits();
+  }
+
+  Future<void> _loadCredits() async {
+    try {
+      final cs = await HomeService.getCreditStatus();
+      if (mounted) setState(() => _creditStatus = cs);
+    } catch (_) {}
+  }
 
   final List<String> _classImages = [
     'assets/Reformer Pilates.png',
@@ -642,40 +658,59 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 ],
               ),
               // Reserve button
-              GestureDetector(
-                onTap: _isReserved
-                    ? null
-                    : () async {
-                        final res = await Navigator.pushNamed(context, AppRoutes.reservation);
-                        if (res == true || mounted) {
-                          setState(() {
-                            _isReserved = true;
-                          });
-                        }
-                      },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: _isReserved ? null : AppColors.primaryGradient,
-                    color: _isReserved ? const Color(0xFFE2E3DF) : null,
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Text(
-                    _isReserved ? 'Reserved' : 'Reserve',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: _isReserved ? const Color(0xFF5B675E) : Colors.white,
-                      fontSize: 16,
-                      fontFamily: 'Lexend',
-                      fontWeight: FontWeight.w600,
-                      height: 1.50,
-                      letterSpacing: 0.40,
+              Builder(
+                builder: (context) {
+                  final isActiveSub = _creditStatus['is_active'] == true;
+                  final hasPrevSub = _creditStatus['has_previous_subscription'] == true;
+                  final totalCr = int.tryParse('${_creditStatus['total_available'] ?? 0}') ?? 0;
+                  final canBookNow = !_isReserved && isActiveSub && totalCr >= 2;
+                  final label = _isReserved
+                      ? 'Reserved'
+                      : (!isActiveSub
+                          ? (hasPrevSub ? 'Resubscribe to book' : 'Subscribe to book')
+                          : (totalCr < 2 ? 'Upgrade plan to book' : 'Reserve'));
+
+                  return GestureDetector(
+                    onTap: _isReserved
+                        ? null
+                        : canBookNow
+                            ? () async {
+                                final res = await Navigator.pushNamed(context, AppRoutes.reservation);
+                                if (res == true || mounted) {
+                                  setState(() {
+                                    _isReserved = true;
+                                  });
+                                }
+                              }
+                            : () => showUpgradePlanSheet(
+                                  context,
+                                  creditStatus: _creditStatus,
+                                  onSuccess: _loadCredits,
+                                ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: canBookNow ? AppColors.primaryGradient : null,
+                        color: canBookNow ? null : const Color(0xFFE2E3DF),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: canBookNow ? Colors.white : const Color(0xFF5B675E),
+                          fontSize: canBookNow ? 16 : 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.50,
+                          letterSpacing: 0.40,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           ),

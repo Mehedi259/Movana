@@ -158,7 +158,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Tap the heart on any Movana partner studio to pin it for one-tap schedule booking.',
+                  'Tap the heart on any Movana partner to pin it for one-tap schedule booking',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
                 ),

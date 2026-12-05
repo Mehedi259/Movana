@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 
 class FavoritesService {
@@ -8,13 +8,7 @@ class FavoritesService {
     final token = await SharedPrefsHelper.getAccessToken();
     if (token == null) throw Exception('No authentication token found');
 
-    final response = await http.get(
-      Uri.parse(ApiConstants.favoriteStudios),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-    );
+    final response = await ApiClient.get(Uri.parse(ApiConstants.favoriteStudios));
 
     if (response.statusCode == 200) {
       final decodedData = utf8.decode(response.bodyBytes);
@@ -28,13 +22,7 @@ class FavoritesService {
     final token = await SharedPrefsHelper.getAccessToken();
     if (token == null) throw Exception('No authentication token found');
 
-    final response = await http.get(
-      Uri.parse(ApiConstants.favoriteClasses),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-    );
+    final response = await ApiClient.get(Uri.parse(ApiConstants.favoriteClasses));
 
     if (response.statusCode == 200) {
       final decodedData = utf8.decode(response.bodyBytes);
@@ -48,13 +36,7 @@ class FavoritesService {
     final token = await SharedPrefsHelper.getAccessToken();
     if (token == null) throw Exception('No authentication token found');
 
-    final response = await http.post(
-      Uri.parse(ApiConstants.toggleFavoriteStudio(id)),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-    );
+    final response = await ApiClient.post(Uri.parse(ApiConstants.toggleFavoriteStudio(id)));
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       final decodedData = utf8.decode(response.bodyBytes);
@@ -69,13 +51,7 @@ class FavoritesService {
     final token = await SharedPrefsHelper.getAccessToken();
     if (token == null) throw Exception('No authentication token found');
 
-    final response = await http.post(
-      Uri.parse(ApiConstants.toggleFavoriteClass(id)),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
-      },
-    );
+    final response = await ApiClient.post(Uri.parse(ApiConstants.toggleFavoriteClass(id)));
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       final decodedData = utf8.decode(response.bodyBytes);

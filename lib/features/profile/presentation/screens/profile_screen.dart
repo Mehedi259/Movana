@@ -370,10 +370,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final planCr = int.tryParse('${_creditStatus['plan_credits'] ?? 0}') ?? 0;
     final rolloverCr = int.tryParse('${_creditStatus['rollover_credits'] ?? 0}') ?? 0;
     final topupCr = int.tryParse('${_creditStatus['topup_credits'] ?? 0}') ?? 0;
-    final planObj = _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
-    final planName = planObj?['name']?.toString() ?? 'No Active Plan';
-    final periodEndRaw = _creditStatus['period_end']?.toString();
-    final periodEnd = periodEndRaw != null ? DateTime.tryParse(periodEndRaw) : null;
+    final isActive = _creditStatus['is_active'] == true;
+    final hasPrev = _creditStatus['has_previous_subscription'] == true;
+    final planObj = isActive && _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
+    final planName = planObj?['name']?.toString();
+    final renewsOn = _creditStatus['renews_on']?.toString();
+    final scheduledPlan = _creditStatus['scheduled_plan'] is Map ? _creditStatus['scheduled_plan']['name']?.toString() : null;
+    final tierValue = planName ?? '—';
+    final membershipHeading = planName ?? 'Movana Membership';
+    final manageBtnLabel = planName != null
+        ? 'Manage Plan'
+        : (hasPrev ? 'Resubscribe' : 'Subscribe');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -471,7 +478,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               _statCol('Experiences', '$_completedExperiences'),
                               _statCol('Credits', '$totalCredits'),
-                              _statCol('Tier', planName),
+                              _statCol('Tier', tierValue),
                             ],
                           ),
                         ],
@@ -502,7 +509,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 onTap: () => showRolloverWalletSheet(
                                   context,
                                   creditStatus: _creditStatus,
-                                  onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                  onAddCredits: () => showAddCreditsSheet(
+                                    context,
+                                    isActiveSubscription: isActive,
+                                    onSuccess: _loadData,
+                                  ),
                                 ),
                                 child: const Icon(Icons.info_outline_rounded, color: AppColors.cream, size: 19),
                               ),
@@ -512,9 +523,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                planName,
-                                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
+                              Expanded(
+                                child: Text(
+                                  membershipHeading,
+                                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               Text(
                                 '$totalCredits cr',
@@ -524,17 +538,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            periodEnd != null
-                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Top-Up: $topupCr  •  Renews ${DateFormat('MMM d').format(periodEnd.toLocal())}'
+                            (isActive && renewsOn != null && renewsOn.isNotEmpty)
+                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Top-Up: $topupCr  •  Renews on $renewsOn'
                                 : 'Plan: $planCr • Rollover (70%): $rolloverCr • Top-Up: $topupCr',
                             style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.84)),
                           ),
+                          if (scheduledPlan != null && scheduledPlan.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Next renewal change: $scheduledPlan',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.cream),
+                            ),
+                          ],
                           const SizedBox(height: 14),
                           Row(
                             children: [
                               Expanded(
                                 child: ElevatedButton(
-                                  onPressed: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                  onPressed: () => showAddCreditsSheet(
+                                    context,
+                                    isActiveSubscription: isActive,
+                                    onSuccess: _loadData,
+                                  ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.cream,
                                     foregroundColor: AppColors.primary,
@@ -549,6 +574,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   onPressed: () => showUpgradePlanSheet(
                                     context,
                                     creditStatus: _creditStatus,
+                                    allowAllAndDowngrade: true,
                                     onSuccess: _loadData,
                                   ),
                                   style: OutlinedButton.styleFrom(
@@ -556,7 +582,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     side: BorderSide(color: Colors.white.withValues(alpha: 0.55)),
                                     minimumSize: const Size(0, 42),
                                   ),
-                                  child: const Text('Upgrade Plan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                  child: Text(manageBtnLabel, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                                 ),
                               ),
                             ],
@@ -586,11 +612,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.workspace_premium_outlined,
-                        'Subscription & Upgrade Timing',
-                        subtitle: 'Switch plans now or next billing cycle',
+                        'Manage Subscription & Billing',
+                        subtitle: 'Upgrade, downgrade, timing or cancel plan',
                         onTap: () => showUpgradePlanSheet(
                           context,
                           creditStatus: _creditStatus,
+                          allowAllAndDowngrade: true,
                           onSuccess: _loadData,
                         ),
                       ),
@@ -606,7 +633,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () => showRolloverWalletSheet(
                           context,
                           creditStatus: _creditStatus,
-                          onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                          onAddCredits: () => showAddCreditsSheet(
+                            context,
+                            isActiveSubscription: isActive,
+                            onSuccess: _loadData,
+                          ),
                         ),
                       ),
                       _rowItem(
@@ -620,7 +651,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _settingsCard([
                       _rowItem(
                         Icons.location_on_outlined,
-                        'Ecuador City',
+                        'City / Region',
                         subtitle: _city.fullLabel,
                         onTap: () => showEcuadorCityPicker(
                           context,

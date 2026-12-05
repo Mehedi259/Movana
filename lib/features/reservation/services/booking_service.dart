@@ -1,22 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/utils/shared_prefs_helper.dart';
+import '../../../../core/network/api_client.dart';
 
 class BookingService {
-  static Future<Map<String, String>> _getHeaders() async {
-    final token = await SharedPrefsHelper.getAccessToken();
-    return {
-      'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-  }
-
   static Future<Map<String, dynamic>> bookClass(int classId) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.bookClass),
-        headers: await _getHeaders(),
         body: json.encode({'class_id': classId}),
       );
       return _processResponse(response);
@@ -28,10 +19,7 @@ class BookingService {
 
   static Future<Map<String, dynamic>> getCategorizedBookings() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.bookingsStatus),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.bookingsStatus));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -41,10 +29,7 @@ class BookingService {
 
   static Future<Map<String, dynamic>> getBookingDetails(int bookingId) async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.bookingDetails(bookingId)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.bookingDetails(bookingId)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -54,10 +39,7 @@ class BookingService {
 
   static Future<Map<String, dynamic>> cancelBooking(int bookingId) async {
     try {
-      final response = await http.post(
-        Uri.parse(ApiConstants.cancelBooking(bookingId)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.post(Uri.parse(ApiConstants.cancelBooking(bookingId)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -71,9 +53,8 @@ class BookingService {
     required String comment,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.classReviews(classId)),
-        headers: await _getHeaders(),
         body: json.encode({
           'rating': rating,
           'comment': comment,

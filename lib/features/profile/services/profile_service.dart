@@ -2,23 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/shared_prefs_helper.dart';
 
 class ProfileService {
-  static Future<Map<String, String>> _getHeaders() async {
-    final token = await SharedPrefsHelper.getAccessToken();
-    return {
-      'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-  }
-
   static Future<Map<String, dynamic>> getProfile() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.profile),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.profile));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -28,10 +18,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> getCreditStatus() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.creditStatus),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.creditStatus));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -41,10 +28,7 @@ class ProfileService {
 
   static Future<List<dynamic>> getPlans() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.subscriptionPlans),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.subscriptionPlans));
       return _processListResponse(response);
     } catch (e) {
       _handleException(e);
@@ -54,10 +38,7 @@ class ProfileService {
 
   static Future<List<dynamic>> getCreditPacks() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.creditPacks),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.creditPacks));
       return _processListResponse(response);
     } catch (e) {
       _handleException(e);
@@ -67,10 +48,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>?> getMySubscription() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.mySubscription),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.mySubscription));
       if (response.statusCode == 404) return null;
       return _processResponse(response);
     } catch (e) {
@@ -80,10 +58,7 @@ class ProfileService {
 
   static Future<List<dynamic>> getCreditHistory() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.creditHistory),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.creditHistory));
       return _processListResponse(response);
     } catch (e) {
       return [];
@@ -96,32 +71,74 @@ class ProfileService {
   }) async {
     try {
       if (imageFile != null) {
-        final token = await SharedPrefsHelper.getAccessToken();
-        var request = http.MultipartRequest('PATCH', Uri.parse(ApiConstants.profile));
-
-        request.headers.addAll({
-          if (token != null) 'Authorization': 'Bearer $token',
+        final response = await ApiClient.sendMultipart((token) async {
+          var request = http.MultipartRequest('PATCH', Uri.parse(ApiConstants.profile));
+          if (token != null) request.headers['Authorization'] = 'Bearer $token';
+          data.forEach((key, value) {
+            if (value != null) {
+              request.fields[key] = value.toString();
+            }
+          });
+          request.files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+          return request;
         });
-
-        data.forEach((key, value) {
-          if (value != null) {
-            request.fields[key] = value.toString();
-          }
-        });
-
-        request.files.add(await http.MultipartFile.fromPath('image', imageFile.path));
-
-        var streamedResponse = await request.send();
-        var response = await http.Response.fromStream(streamedResponse);
         return _processResponse(response);
       } else {
-        final response = await http.patch(
+        final response = await ApiClient.patch(
           Uri.parse(ApiConstants.profile),
-          headers: await _getHeaders(),
           body: json.encode(data),
         );
         return _processResponse(response);
       }
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> requestEmailChange(String newEmail) async {
+    try {
+      final response = await ApiClient.post(
+        Uri.parse(ApiConstants.requestEmailChange),
+        body: json.encode({'new_email': newEmail.trim()}),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> verifyEmailChange(String otp) async {
+    try {
+      final response = await ApiClient.post(
+        Uri.parse(ApiConstants.verifyEmailChange),
+        body: json.encode({'otp': otp.trim()}),
+      );
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> getBillingInfo() async {
+    try {
+      final response = await ApiClient.get(Uri.parse(ApiConstants.billingInfo));
+      return _processResponse(response);
+    } catch (e) {
+      _handleException(e);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> saveBillingInfo(Map<String, dynamic> billing) async {
+    try {
+      final response = await ApiClient.post(
+        Uri.parse(ApiConstants.billingInfo),
+        body: json.encode(billing),
+      );
+      return _processResponse(response);
     } catch (e) {
       _handleException(e);
       rethrow;
@@ -134,9 +151,8 @@ class ProfileService {
     required String confirmNewPassword,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.changePassword),
-        headers: await _getHeaders(),
         body: json.encode({
           "current_password": currentPassword,
           "new_password": newPassword,
@@ -153,9 +169,8 @@ class ProfileService {
   static Future<Map<String, dynamic>> logout() async {
     try {
       final refresh = await SharedPrefsHelper.getRefreshToken();
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.logout),
-        headers: await _getHeaders(),
         body: refresh != null ? json.encode({'refresh': refresh}) : null,
       );
       await SharedPrefsHelper.clearTokens();
@@ -171,9 +186,8 @@ class ProfileService {
     bool useFreeTrial = false,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.subscribe),
-        headers: await _getHeaders(),
         body: json.encode({
           'plan_id': planId,
           'use_free_trial': useFreeTrial,
@@ -189,9 +203,8 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> buyCreditsPack(int packId) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.buyCredits),
-        headers: await _getHeaders(),
         body: json.encode({
           'pack_id': packId,
           'payment_reference': 'movana_pack_${DateTime.now().millisecondsSinceEpoch}',
@@ -209,9 +222,8 @@ class ProfileService {
     String timing = 'now',
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.upgradePlan),
-        headers: await _getHeaders(),
         body: json.encode({
           'plan_id': planId,
           'timing': timing,
@@ -227,10 +239,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> cancelSubscription() async {
     try {
-      final response = await http.post(
-        Uri.parse(ApiConstants.cancelSubscription),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.post(Uri.parse(ApiConstants.cancelSubscription));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -244,9 +253,9 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> getNuveiConfig() async {
     try {
-      final response = await http.get(
+      final response = await ApiClient.get(
         Uri.parse(ApiConstants.nuveiConfig),
-        headers: await _getHeaders(),
+        authenticated: false,
       );
       return _processResponse(response);
     } catch (_) {
@@ -256,10 +265,7 @@ class ProfileService {
 
   static Future<List<dynamic>> getSavedCards() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.paymentCards),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.paymentCards));
       return _processListResponse(response);
     } catch (e) {
       _handleException(e);
@@ -277,9 +283,8 @@ class ProfileService {
     bool use3dsApp = false,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.addCardDirect),
-        headers: await _getHeaders(),
         body: json.encode({
           'number': number.replaceAll(RegExp(r'\s+'), ''),
           'holder_name': holderName.trim(),
@@ -299,10 +304,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> deleteSavedCard(String token) async {
     try {
-      final response = await http.delete(
-        Uri.parse(ApiConstants.deleteCard(token)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.delete(Uri.parse(ApiConstants.deleteCard(token)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -315,16 +317,17 @@ class ProfileService {
     int? savedCardId,
     String? cardToken,
     bool useFreeTrial = false,
+    Map<String, dynamic>? billingInfo,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.nuveiSubscribe),
-        headers: await _getHeaders(),
         body: json.encode({
           'plan_id': planId,
           'saved_card_id': ?savedCardId,
           'card_token': ?cardToken,
           'use_free_trial': useFreeTrial,
+          'billing_info': ?billingInfo,
         }),
       );
       return _processResponse(response);
@@ -339,16 +342,17 @@ class ProfileService {
     required String timing,
     int? savedCardId,
     String? cardToken,
+    Map<String, dynamic>? billingInfo,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.nuveiUpgrade),
-        headers: await _getHeaders(),
         body: json.encode({
           'plan_id': planId,
           'timing': timing,
           'saved_card_id': ?savedCardId,
           'card_token': ?cardToken,
+          'billing_info': ?billingInfo,
         }),
       );
       return _processResponse(response);
@@ -362,15 +366,16 @@ class ProfileService {
     required int packId,
     int? savedCardId,
     String? cardToken,
+    Map<String, dynamic>? billingInfo,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.nuveiBuyCredits),
-        headers: await _getHeaders(),
         body: json.encode({
           'pack_id': packId,
           'saved_card_id': ?savedCardId,
           'card_token': ?cardToken,
+          'billing_info': ?billingInfo,
         }),
       );
       return _processResponse(response);
@@ -385,16 +390,17 @@ class ProfileService {
     int? planId,
     int? packId,
     String upgradeTiming = 'now',
+    Map<String, dynamic>? billingInfo,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.nuveiLinkToPayInit),
-        headers: await _getHeaders(),
         body: json.encode({
           'order_type': orderType,
           'plan_id': ?planId,
           'pack_id': ?packId,
           'upgrade_timing': upgradeTiming,
+          'billing_info': ?billingInfo,
         }),
       );
       return _processResponse(response);
@@ -410,9 +416,8 @@ class ProfileService {
     required String value,
   }) async {
     try {
-      final response = await http.post(
+      final response = await ApiClient.post(
         Uri.parse(ApiConstants.nuveiVerify),
-        headers: await _getHeaders(),
         body: json.encode({
           'transaction_id': transactionId,
           'verify_type': verifyType,
@@ -428,10 +433,7 @@ class ProfileService {
 
   static Future<List<dynamic>> getPaymentTransactions() async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.paymentTransactions),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.paymentTransactions));
       return _processListResponse(response);
     } catch (_) {
       return [];
@@ -440,10 +442,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> getTransactionStatus(String devReference) async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.paymentTxStatus(devReference)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.paymentTxStatus(devReference)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -460,15 +459,16 @@ class ProfileService {
     try {
       final token = await SharedPrefsHelper.getAccessToken();
       if (attachment != null) {
-        var req = http.MultipartRequest('POST', Uri.parse(ApiConstants.contactSupport));
-        if (token != null) req.headers['Authorization'] = 'Bearer $token';
-        req.fields['subject'] = subject;
-        req.fields['email'] = email;
-        req.fields['message'] = message;
-        req.fields['category'] = 'App User Support';
-        req.files.add(await http.MultipartFile.fromPath('attachment', attachment.path));
-        final streamed = await req.send();
-        final resp = await http.Response.fromStream(streamed);
+        final resp = await ApiClient.sendMultipart((tok) async {
+          var req = http.MultipartRequest('POST', Uri.parse(ApiConstants.contactSupport));
+          if (tok != null) req.headers['Authorization'] = 'Bearer $tok';
+          req.fields['subject'] = subject;
+          req.fields['email'] = email;
+          req.fields['message'] = message;
+          req.fields['category'] = 'App User Support';
+          req.files.add(await http.MultipartFile.fromPath('attachment', attachment.path));
+          return req;
+        });
         return _processResponse(resp);
       } else {
         final uri = token != null ? ApiConstants.supportTickets : ApiConstants.contactSupport;
@@ -487,10 +487,10 @@ class ProfileService {
                 'message': message,
                 'category': 'App User Support',
               };
-        final response = await http.post(
+        final response = await ApiClient.post(
           Uri.parse(uri),
-          headers: await _getHeaders(),
           body: json.encode(body),
+          authenticated: token != null,
         );
         return _processResponse(response);
       }
@@ -502,10 +502,7 @@ class ProfileService {
 
   static Future<Map<String, dynamic>> deleteAccount() async {
     try {
-      final response = await http.delete(
-        Uri.parse(ApiConstants.deleteAccount),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.delete(Uri.parse(ApiConstants.deleteAccount));
       await SharedPrefsHelper.clearTokens();
       return _processResponse(response);
     } catch (e) {

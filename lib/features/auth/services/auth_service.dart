@@ -14,17 +14,28 @@ class AuthService {
     required String name,
     required String password,
     required String passwordConfirm,
+    String? phone,
+    String? referralCode,
   }) async {
     try {
+      final payload = <String, dynamic>{
+        "email": email,
+        "name": name,
+        "full_name": name,
+        "password": password,
+        "password2": passwordConfirm,
+      };
+      if (phone != null && phone.trim().isNotEmpty) {
+        payload["phone"] = phone.trim();
+      }
+      if (referralCode != null && referralCode.trim().isNotEmpty) {
+        payload["referral_code"] = referralCode.trim().toUpperCase();
+      }
+
       final response = await http.post(
         Uri.parse(ApiConstants.register),
         headers: _headers,
-        body: json.encode({
-          "email": email,
-          "name": name,
-          "password": password,
-          "password2": passwordConfirm,
-        }),
+        body: json.encode(payload),
       );
 
       final data = _processResponse(response);

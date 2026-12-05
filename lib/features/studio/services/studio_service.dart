@@ -1,23 +1,12 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
-import '../../../core/utils/shared_prefs_helper.dart';
+import '../../../core/network/api_client.dart';
 
 class StudioService {
-  static Future<Map<String, String>> _getHeaders() async {
-    final token = await SharedPrefsHelper.getAccessToken();
-    return {
-      'Content-Type': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-  }
-
   static Future<Map<String, dynamic>> getStudioDetails(int id) async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.studioDetails(id)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.studioDetails(id)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);
@@ -27,10 +16,7 @@ class StudioService {
 
   static Future<Map<String, dynamic>> getClassDetails(int id) async {
     try {
-      final response = await http.get(
-        Uri.parse(ApiConstants.classDetails(id)),
-        headers: await _getHeaders(),
-      );
+      final response = await ApiClient.get(Uri.parse(ApiConstants.classDetails(id)));
       return _processResponse(response);
     } catch (e) {
       _handleException(e);

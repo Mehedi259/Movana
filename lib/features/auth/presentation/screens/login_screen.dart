@@ -11,8 +11,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  static const String _defaultDemoEmail = 'demo@movana.ec';
+  static const String _defaultDemoPassword = 'MovanaDemo2026!';
+
+  final _emailController = TextEditingController(text: _defaultDemoEmail);
+  final _passwordController = TextEditingController(text: _defaultDemoPassword);
   bool _obscurePassword = true;
   bool _rememberMe = true;
   bool _isLoading = false;
@@ -57,8 +60,8 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isDemoLoading = true);
     try {
       await AuthService.login(
-        email: 'demo@movana.ec',
-        password: 'MovanaDemo2026!',
+        email: _defaultDemoEmail,
+        password: _defaultDemoPassword,
       );
       if (mounted) {
         setState(() => _isDemoLoading = false);

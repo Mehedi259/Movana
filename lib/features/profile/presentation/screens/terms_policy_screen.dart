@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 
 class TermsPolicyScreen extends StatelessWidget {
@@ -7,23 +8,28 @@ class TermsPolicyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Terms & Policy'),
+        backgroundColor: AppColors.background,
+        title: const Text(
+          'Términos y Privacidad',
+          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800),
+        ),
         centerTitle: true,
+        iconTheme: const IconThemeData(color: AppColors.primary),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _MenuItem(
-            title: 'Privacy Policy',
+            title: 'Política de Privacidad (LOPDP)',
             onTap: () {
               Navigator.pushNamed(context, AppRoutes.privacyPolicy);
             },
           ),
           const SizedBox(height: 12),
           _MenuItem(
-            title: 'Terms & Conditions',
+            title: 'Términos y Condiciones (Movana Group S.A.)',
             onTap: () {
               Navigator.pushNamed(context, AppRoutes.termsConditions);
             },
@@ -47,25 +53,20 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         title: Text(
           title,
           style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
           ),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
         onTap: onTap,
       ),
     );

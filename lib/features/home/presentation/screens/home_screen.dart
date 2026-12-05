@@ -97,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       final studios = List<dynamic>.from(results[3] as List<dynamic>);
-      // Sort city-matching partners first, then `is_new == true`, then rating
+      // Sort city-matching partners first, then `is_new == true`, then chronological (newest first)
       final cityLower = _selectedCity.name.toLowerCase();
       studios.sort((a, b) {
         final aAddr = '${a['full_address'] ?? ''}'.toLowerCase();
@@ -108,9 +108,15 @@ class _HomeScreenState extends State<HomeScreen> {
         final aNew = a['is_new'] == true ? 0 : 1;
         final bNew = b['is_new'] == true ? 0 : 1;
         if (aNew != bNew) return aNew.compareTo(bNew);
-        final aDist = double.tryParse('${a['distance'] ?? 999}') ?? 999;
-        final bDist = double.tryParse('${b['distance'] ?? 999}') ?? 999;
-        return aDist.compareTo(bDist);
+        final aDt = DateTime.tryParse('${a['first_experience_at'] ?? a['created_at'] ?? ''}') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final bDt = DateTime.tryParse('${b['first_experience_at'] ?? b['created_at'] ?? ''}') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final cmp = bDt.compareTo(aDt);
+        if (cmp != 0) return cmp;
+        final aId = int.tryParse('${a['id'] ?? 0}') ?? 0;
+        final bId = int.tryParse('${b['id'] ?? 0}') ?? 0;
+        return bId.compareTo(aId);
       });
 
       final classes = List<dynamic>.from(results[2] as List<dynamic>);
@@ -147,13 +153,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _greeting() {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'GOOD MORNING';
-    if (hour < 18) return 'GOOD AFTERNOON';
-    return 'GOOD EVENING';
+    if (hour < 12) return 'BUENOS DÍAS';
+    if (hour < 19) return 'BUENAS TARDES';
+    return 'BUENAS NOCHES';
   }
 
   String _firstName() {
-    final full = (_profile['name'] ?? _profile['full_name'] ?? _profile['username'] ?? 'Member')
+    final full = (_profile['name'] ?? _profile['full_name'] ?? _profile['username'] ?? '')
         .toString()
         .trim();
     if (full.isEmpty) return 'Member';
@@ -161,9 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _referralCode() {
+    final rawCode = _profile['referral_code']?.toString().trim() ?? '';
+    if (rawCode.isNotEmpty) return rawCode;
     final raw = _firstName().replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase();
     final prefix = raw.length >= 4 ? raw.substring(0, 4) : raw.padRight(4, 'M');
-    return '${prefix}10CR';
+    return '${prefix}01';
   }
 
   int _totalCredits() {
@@ -197,8 +205,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _toggleStudioFav(int index) async {
-    final studio = _studios[index];
+  List<dynamic> get _visiblePartners {
+    final newOnly = _studios.where((s) => s['is_new'] == true).toList();
+    if (newOnly.isNotEmpty) {
+      return newOnly.take(10).toList();
+    }
+    return _studios.take(10).toList();
+  }
+
+  Future<void> _toggleStudioFav(Map<String, dynamic> studio) async {
     final id = int.tryParse('${studio['id'] ?? 0}');
     if (id == null || id == 0) return;
     final prev = studio['is_favorite'] == true;
@@ -291,7 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
                             child: _buildSectionHeader(
-                              title: 'New Partners in ${_selectedCity.name}',
+                              title: _studios.any((s) => s['is_new'] == true)
+                                  ? 'New Partners in ${_selectedCity.name}'
+                                  : 'Partners in ${_selectedCity.name}',
                               actionLabel: 'Map view',
                               onTap: () => Navigator.pushNamed(
                                 context,
@@ -391,8 +408,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final planCr = int.tryParse('${_creditStatus['plan_credits'] ?? 0}') ?? 0;
     final rolloverCr = int.tryParse('${_creditStatus['rollover_credits'] ?? 0}') ?? 0;
     final topupCr = int.tryParse('${_creditStatus['topup_credits'] ?? 0}') ?? 0;
-    final planObj = _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
-    final planName = planObj?['name']?.toString() ?? 'No Active Plan';
+    final isActive = _creditStatus['is_active'] == true;
+    final hasPrev = _creditStatus['has_previous_subscription'] == true;
+    final planObj = isActive && _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
+    final planName = planObj?['name']?.toString();
+    final renewsOn = _creditStatus['renews_on']?.toString();
+    final primaryCtaLabel = planObj != null
+        ? 'Upgrade Plan'
+        : (hasPrev ? 'Resubscribe' : 'Subscribe');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -465,36 +488,53 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              GestureDetector(
-                onTap: () => showUpgradePlanSheet(
-                  context,
-                  creditStatus: _creditStatus,
-                  onSuccess: _loadData,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.forestSoft,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppColors.successLight),
+              if (planName != null)
+                GestureDetector(
+                  onTap: () => showUpgradePlanSheet(
+                    context,
+                    creditStatus: _creditStatus,
+                    onSuccess: _loadData,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        planName,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.forestSoft,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.successLight),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              planName,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            const Icon(Icons.chevron_right_rounded, size: 15, color: AppColors.primary),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 3),
-                      const Icon(Icons.chevron_right_rounded, size: 15, color: AppColors.primary),
+                      if (renewsOn != null && renewsOn.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Renews on $renewsOn',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -515,7 +555,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => showRolloverWalletSheet(
                     context,
                     creditStatus: _creditStatus,
-                    onAddCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                    onAddCredits: () => showAddCreditsSheet(
+                      context,
+                      isActiveSubscription: isActive,
+                      onSuccess: _loadData,
+                    ),
                   ),
                   child: const Padding(
                     padding: EdgeInsets.only(left: 4),
@@ -530,7 +574,11 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                  onPressed: () => showAddCreditsSheet(
+                    context,
+                    isActiveSubscription: isActive,
+                    onSuccess: _loadData,
+                  ),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -552,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   icon: const Icon(Icons.workspace_premium_outlined, size: 16),
-                  label: const Text('Upgrade Plan', style: TextStyle(fontSize: 12.5)),
+                  label: Text(primaryCtaLabel, style: const TextStyle(fontSize: 12.5)),
                 ),
               ),
             ],
@@ -638,15 +686,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.cream,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border),
+            GestureDetector(
+              onTap: () => Navigator.pushNamed(
+                context,
+                AppRoutes.search,
+                arguments: {'city': _selectedCity.name, 'openFilters': true},
               ),
-              child: const Icon(Icons.tune_rounded, size: 17, color: AppColors.primary),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(Icons.tune_rounded, size: 17, color: AppColors.primary),
+              ),
             ),
           ],
         ),
@@ -857,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
             border: Border.all(color: AppColors.border),
           ),
           child: const Text(
-            'No experiences published yet. Check back soon or explore another Ecuador city.',
+            'No experiences published yet. Check back soon or explore other cities',
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
         ),
@@ -1049,7 +1104,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   dateLabel: cls['date']?.toString() ?? 'Upcoming',
                                   timeStr: startTime,
                                   onBooked: _loadData,
-                                  onNeedCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                  onNeedCredits: () => showAddCreditsSheet(
+                                    context,
+                                    isActiveSubscription: _creditStatus['is_active'] == true,
+                                    onSuccess: _loadData,
+                                  ),
                                 ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1083,7 +1142,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPartnersList() {
-    if (_studios.isEmpty) {
+    final partners = _visiblePartners;
+    if (partners.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1095,7 +1155,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: AppColors.border),
             ),
             child: const Text(
-              'No partner studios available right now.',
+              'No partners available right now. Check back soon or explore other cities',
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ),
@@ -1106,10 +1166,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       sliver: SliverList.separated(
-        itemCount: _studios.length,
+        itemCount: partners.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
-          final studio = _studios[index];
+          final studio = Map<String, dynamic>.from(partners[index] as Map);
           final cover = ApiConstants.resolveMediaUrl(studio['cover_photo']?.toString());
           final rating = double.tryParse('${studio['average_rating'] ?? 0}') ?? 0.0;
           final reviews = int.tryParse('${studio['review_count'] ?? 0}') ?? 0;
@@ -1196,7 +1256,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const Spacer(),
                             GestureDetector(
-                              onTap: () => _toggleStudioFav(index),
+                              onTap: () => _toggleStudioFav(partners[index] as Map<String, dynamic>),
                               child: Icon(
                                 isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                 size: 20,
