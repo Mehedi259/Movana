@@ -18,15 +18,15 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
   final List<String> _allInterests = [
     'Yoga',
     'Pilates',
-    'Gym',
+    'Gimnasio',
     'Spa',
-    'Cycling',
-    'Boxing',
+    'Ciclismo',
+    'Boxeo',
     'Barre',
     'Running',
     'Sauna',
-    'Dance',
-    'Meditation',
+    'Baile',
+    'Meditación',
   ];
 
   @override
@@ -71,7 +71,7 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
         setState(() => _isSaving = false);
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fitness interests updated')),
+          const SnackBar(content: Text('Intereses de bienestar actualizados')),
         );
       }
     } catch (e) {
@@ -99,7 +99,7 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Fitness Interests'),
+        title: const Text('Intereses de bienestar'),
         centerTitle: true,
       ),
       body: _isLoading 
@@ -110,7 +110,7 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'My Interests',
+              'Mis intereses',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -138,18 +138,18 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
                 showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Add Interest'),
+                    title: const Text('Agregar interés'),
                     content: TextField(
                       controller: controller,
                       autofocus: true,
                       decoration: const InputDecoration(
-                        hintText: 'e.g. Swimming, CrossFit, Climbing',
+                        hintText: 'ej. Natación, CrossFit, Escalada',
                       ),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancel'),
+                        child: const Text('Cancelar'),
                       ),
                       ElevatedButton(
                         onPressed: () {
@@ -166,14 +166,14 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
                           }
                           Navigator.pop(ctx);
                         },
-                        child: const Text('Add'),
+                        child: const Text('Agregar'),
                       ),
                     ],
                   ),
                 );
               },
               icon: const Icon(Icons.add),
-              label: const Text('Add Interests'),
+              label: const Text('Agregar intereses'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 side: BorderSide(color: AppColors.primary),
@@ -183,7 +183,7 @@ class _FitnessInterestsScreenState extends State<FitnessInterestsScreen> {
             const SizedBox(height: 40),
             // Save Button
             CustomButton(
-              text: 'Save Changes',
+              text: 'Guardar cambios',
               isLoading: _isSaving,
               onPressed: () {
                 if (!_isSaving) {

@@ -34,7 +34,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Verification code sent to $email'),
+            content: Text('Código de verificación enviado a $email'),
             backgroundColor: Colors.green,
           ),
         );
@@ -74,7 +74,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Forgot Password',
+                  'Recuperar contraseña',
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
@@ -82,7 +82,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Enter the email address associated with your Movana account to receive a 6-digit verification code.',
+                  'Ingresa el correo asociado a tu cuenta Movana para recibir un código de verificación de 6 dígitos.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -93,14 +93,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   validator: Validators.email,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
-                    labelText: 'Email Address',
+                    labelText: 'Correo electrónico',
                     hintText: 'tu@correo.ec',
                     prefixIcon: Icon(Icons.email_outlined),
                   ),
                 ),
                 const Spacer(),
                 CustomButton(
-                  text: 'Send Reset Code',
+                  text: 'Enviar código',
                   onPressed: _sendOtp,
                   isLoading: _isLoading,
                 ),

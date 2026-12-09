@@ -9,21 +9,21 @@ class HelpSupportScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Terms & Policy'),
+        title: const Text('Ayuda y soporte'),
         centerTitle: true,
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _MenuItem(
-            title: 'Frequently Asked Questions',
+            title: 'Preguntas frecuentes',
             onTap: () {
               Navigator.pushNamed(context, AppRoutes.faq);
             },
           ),
           const SizedBox(height: 12),
           _MenuItem(
-            title: 'Contact Support',
+            title: 'Contactar soporte',
             onTap: () {
               Navigator.pushNamed(context, AppRoutes.contactSupport);
             },

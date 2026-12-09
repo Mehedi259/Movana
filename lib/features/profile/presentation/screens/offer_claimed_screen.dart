@@ -12,7 +12,7 @@ class OfferClaimedScreen extends StatelessWidget {
     final plan = sub?['plan'];
     final planName = plan is Map ? (plan['name']?.toString() ?? 'Pro') : 'Pro';
     final credits = sub?['total_credits_available'] ?? (plan is Map ? plan['credits_per_month'] : 0) ?? 0;
-    final renewalDate = sub?['current_period_end']?.toString() ?? 'Next month';
+    final renewalDate = sub?['current_period_end']?.toString() ?? 'Próximo mes';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -40,12 +40,12 @@ class OfferClaimedScreen extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               const Text(
-                'Offer Claimed',
+                '¡Oferta activada!',
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               Text(
-                'Your $planName membership has been activated with $credits credits in your wallet.',
+                'Tu membresía $planName ya está activa con $credits créditos en tu billetera.',
                 style: TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.5),
                 textAlign: TextAlign.center,
               ),
@@ -64,7 +64,7 @@ class OfferClaimedScreen extends StatelessWidget {
                         Icon(Icons.verified, color: AppColors.success),
                         const SizedBox(width: 8),
                         Text(
-                          '$planName Membership Active',
+                          'Membresía $planName activa',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -78,7 +78,7 @@ class OfferClaimedScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Period ends / renewal:',
+                          'Fin de período / renovación:',
                           style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
                         ),
                         Text(
@@ -92,7 +92,7 @@ class OfferClaimedScreen extends StatelessWidget {
               ),
               const Spacer(),
               CustomButton(
-                text: 'View My Plan',
+                text: 'Ver mi plan',
                 onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.plans),
               ),
               const SizedBox(height: 12),
@@ -100,7 +100,7 @@ class OfferClaimedScreen extends StatelessWidget {
                 onPressed: () {
                   Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (route) => false);
                 },
-                child: const Text('Back to Home'),
+                child: const Text('Volver al inicio'),
               ),
             ],
           ),

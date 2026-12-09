@@ -100,7 +100,7 @@ class OnboardingScreen3 extends StatelessWidget {
               
               // Title
               const Text(
-                'Stay Consistent & Motivated',
+                'Mantén tu constancia y ritmo',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -115,7 +115,7 @@ class OnboardingScreen3 extends StatelessWidget {
               
               // Description
               const Text(
-                'Track your activity, celebrate milestones, and stay inspired by seeing your progress and connecting with others on the same journey.',
+                'Registra tu actividad, alcanza nuevos logros y descubre los mejores espacios de bienestar de tu ciudad desde un solo lugar.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -152,7 +152,7 @@ class OnboardingScreen3 extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Get Started',
+                            'Comenzar',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,

@@ -57,7 +57,7 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Special Offer'),
+        title: const Text('Oferta especial'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -87,12 +87,12 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Your First Month is on Us',
+                    'Tu primer mes corre por nuestra cuenta',
                     style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Experience the full power of MOVANA Pro for \$0 today and unlock credits across top studios.',
+                    'Disfruta todo el potencial de MOVANA Pro por \$0 hoy y desbloquea créditos en los mejores estudios.',
                     style: TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 24),
@@ -109,7 +109,7 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'TODAY',
+                                'HOY',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -132,7 +132,7 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                'AFTER 30 DAYS',
+                                'DESPUÉS DE 30 DÍAS',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -142,7 +142,7 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                'Standard rate',
+                                'Tarifa estándar',
                                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                               ),
                             ],
@@ -152,14 +152,14 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const _BenefitRow(icon: Icons.check_circle, text: 'Full monthly credits to book studios'),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Créditos mensuales completos para reservar en estudios'),
                   const SizedBox(height: 14),
-                  const _BenefitRow(icon: Icons.check_circle, text: 'Cancel anytime from Plans & Credits'),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Cancela cuando quieras desde Planes y créditos'),
                   const SizedBox(height: 14),
-                  const _BenefitRow(icon: Icons.check_circle, text: 'Access Quito & Ecuador partner studios'),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Acceso a estudios aliados en todo Ecuador'),
                   const SizedBox(height: 32),
                   CustomButton(
-                    text: 'Claim Free Trial',
+                    text: 'Activar prueba gratis',
                     onPressed: _claimTrial,
                     isLoading: _isClaiming,
                   ),

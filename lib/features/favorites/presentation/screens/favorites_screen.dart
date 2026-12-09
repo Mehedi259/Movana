@@ -70,7 +70,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 12),
               child: Text(
-                'Saved Places',
+                'Favoritos',
                 style: TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
@@ -89,8 +89,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 child: Row(
                   children: [
-                    _segTab('Partners (${_studios.length})', 0),
-                    _segTab('Experiences (${_classes.length})', 1),
+                    _segTab('Estudios (${_studios.length})', 0),
+                    _segTab('Experiencias (${_classes.length})', 1),
                   ],
                 ),
               ),
@@ -153,19 +153,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 const Icon(Icons.favorite_border_rounded, size: 44, color: AppColors.primary),
                 const SizedBox(height: 12),
                 const Text(
-                  'No saved partners yet',
+                  'Aún no tienes estudios guardados',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Tap the heart on any Movana partner to pin it for one-tap schedule booking',
+                  'Toca el corazón en cualquier estudio Movana para guardarlo y reservar en un toque.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () => Navigator.pushNamed(context, AppRoutes.search),
-                  child: const Text('Discover Partners'),
+                  child: const Text('Descubrir Estudios'),
                 ),
               ],
             ),
@@ -247,14 +247,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              studio['name']?.toString() ?? 'Partner Studio',
+                              studio['name']?.toString() ?? 'Estudio Aliado',
                               style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                             ),
                           ),
                           const Icon(Icons.star_rounded, size: 16, color: AppColors.accentGold),
                           const SizedBox(width: 3),
                           Text(
-                            rating > 0 ? rating.toStringAsFixed(1) : 'New',
+                            rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo',
                             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                           ),
                         ],
@@ -269,7 +269,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       if (lastBooked != null && lastBooked.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'Last booked: $lastBooked',
+                          'Última reserva: $lastBooked',
                           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.forestMid),
                         ),
                       ],
@@ -277,7 +277,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       const Row(
                         children: [
                           Text(
-                            'View Partner Schedule',
+                            'Ver horarios del estudio',
                             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
                           SizedBox(width: 4),
@@ -312,19 +312,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 const Icon(Icons.bookmark_border_rounded, size: 44, color: AppColors.primary),
                 const SizedBox(height: 12),
                 const Text(
-                  'No saved experiences yet',
+                  'Aún no tienes experiencias guardadas',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Bookmark individual classes or wellness treatments for fast re-booking.',
+                  'Guarda tus clases o tratamientos favoritos para volver a reservar rápido.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () => Navigator.pushNamed(context, AppRoutes.search),
-                  child: const Text('Explore Experiences'),
+                  child: const Text('Explorar Experiencias'),
                 ),
               ],
             ),
@@ -373,14 +373,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        cls['name']?.toString() ?? 'Experience',
+                        cls['name']?.toString() ?? 'Experiencia',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${cls['studio_name'] ?? 'Partner'} • $timeStr',
+                        '${cls['studio_name'] ?? 'Estudio'} • $timeStr',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),

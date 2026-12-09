@@ -32,7 +32,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (resetToken.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Reset token missing. Please restart verification.'),
+          content: Text('Falta el código de recuperación. Reinicia la verificación.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -86,7 +86,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Create New Password',
+                  'Crear nueva contraseña',
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
@@ -94,7 +94,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please enter a new password for your Movana account',
+                  'Ingresa una nueva contraseña para tu cuenta Movana',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -105,8 +105,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   validator: Validators.password,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: 'New Password',
-                    hintText: 'Password',
+                    labelText: 'Nueva contraseña',
+                    hintText: 'Contraseña',
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_off : Icons.visibility,
@@ -122,14 +122,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   controller: _confirmPasswordController,
                   validator: (value) {
                     if (value != _passwordController.text) {
-                      return 'Passwords do not match';
+                      return 'Las contraseñas no coinciden';
                     }
                     return null;
                   },
                   obscureText: _obscureConfirmPassword,
                   decoration: InputDecoration(
-                    labelText: 'Confirm Password',
-                    hintText: 'Password',
+                    labelText: 'Confirmar contraseña',
+                    hintText: 'Contraseña',
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscureConfirmPassword
@@ -145,7 +145,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
                 const Spacer(),
                 CustomButton(
-                  text: 'Create Password',
+                  text: 'Guardar contraseña',
                   onPressed: () => _handleResetPassword(resetToken),
                   isLoading: _isLoading,
                 ),

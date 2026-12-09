@@ -83,8 +83,26 @@ class AppRouter {
         final studioId = settings.arguments as int?;
         return MaterialPageRoute(builder: (_) => StudioDetailsScreen(studioId: studioId));
       case AppRoutes.classDetails:
-        final classId = settings.arguments as int?;
-        return MaterialPageRoute(builder: (_) => ClassDetailsEnhancedScreen(classId: classId));
+        final args = settings.arguments;
+        int? classId;
+        DateTime? selectedDate;
+        if (args is int) {
+          classId = args;
+        } else if (args is Map) {
+          classId = int.tryParse('${args['classId'] ?? ''}');
+          final rawD = args['selectedDate'];
+          if (rawD is DateTime) {
+            selectedDate = rawD;
+          } else if (rawD != null) {
+            selectedDate = DateTime.tryParse(rawD.toString());
+          }
+        }
+        return MaterialPageRoute(
+          builder: (_) => ClassDetailsEnhancedScreen(
+            classId: classId,
+            selectedDate: selectedDate,
+          ),
+        );
       case AppRoutes.reservation:
         final classId = settings.arguments as int?;
         return MaterialPageRoute(builder: (_) => ReservationScreen(classId: classId));

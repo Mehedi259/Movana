@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
@@ -61,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _initHome() async {
+    await HomeService.getCities().catchError((_) => ecuadorCities);
     final locPrefs = await SharedPrefsHelper.getLocationPrefs();
     _selectedCity = matchEcuadorCity(locPrefs['city']?.toString());
     await _loadData();
@@ -162,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final full = (_profile['name'] ?? _profile['full_name'] ?? _profile['username'] ?? '')
         .toString()
         .trim();
-    if (full.isEmpty) return 'Member';
+    if (full.isEmpty) return 'Miembro';
     return full.split(RegExp(r'\s+')).first;
   }
 
@@ -183,16 +185,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return p + r + t;
   }
 
-  String _formatTime(dynamic rawTime) {
-    final raw = (rawTime ?? '').toString();
-    if (raw.isEmpty) return 'Flexible';
-    final parts = raw.split(':');
-    if (parts.length < 2) return raw;
-    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
-  }
+  String _formatTime(dynamic rawTime) => MovanaDates.formatTime24(rawTime);
 
-  Future<void> _toggleClassFav(int index) async {
-    final cls = _classes[index];
+  Future<void> _toggleClassFav(Map<String, dynamic> cls) async {
     final id = int.tryParse('${cls['id'] ?? 0}');
     if (id == null || id == 0) return;
     final prev = cls['is_favorite'] == true;
@@ -201,7 +196,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final updated = await FavoritesService.toggleFavoriteClass(id);
       if (mounted) setState(() => cls['is_favorite'] = updated);
     } catch (_) {
-      if (mounted) setState(() => cls['is_favorite'] = prev);
+      if (mounted) {
+        setState(() => cls['is_favorite'] = prev);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar en favoritos')),
+        );
+      }
     }
   }
 
@@ -222,7 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final updated = await FavoritesService.toggleFavoriteStudio(id);
       if (mounted) setState(() => studio['is_favorite'] = updated);
     } catch (_) {
-      if (mounted) setState(() => studio['is_favorite'] = prev);
+      if (mounted) {
+        setState(() => studio['is_favorite'] = prev);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar en favoritos')),
+        );
+      }
     }
   }
 
@@ -253,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                         ),
                         const SizedBox(height: 16),
-                        ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
+                        ElevatedButton(onPressed: _loadData, child: const Text('Reintentar')),
                       ],
                     )
                   : CustomScrollView(
@@ -274,8 +279,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 _buildReferralBanner(),
                                 const SizedBox(height: 22),
                                 _buildSectionHeader(
-                                  title: 'Explore Categories',
-                                  actionLabel: 'See all',
+                                  title: 'Explorar Categorías',
+                                  actionLabel: 'Ver todo',
                                   onTap: () => Navigator.pushNamed(
                                     context,
                                     AppRoutes.search,
@@ -291,8 +296,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
                             child: _buildSectionHeader(
-                              title: 'Trending in ${_selectedCity.name}',
-                              actionLabel: 'Explore all',
+                              title: 'Tendencias en ${_selectedCity.name}',
+                              actionLabel: 'Explorar todo',
                               onTap: () => Navigator.pushNamed(
                                 context,
                                 AppRoutes.search,
@@ -307,9 +312,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
                             child: _buildSectionHeader(
                               title: _studios.any((s) => s['is_new'] == true)
-                                  ? 'New Partners in ${_selectedCity.name}'
-                                  : 'Partners in ${_selectedCity.name}',
-                              actionLabel: 'Map view',
+                                  ? 'Nuevos Estudios en ${_selectedCity.name}'
+                                  : 'Estudios en ${_selectedCity.name}',
+                              actionLabel: 'Ver mapa',
                               onTap: () => Navigator.pushNamed(
                                 context,
                                 AppRoutes.search,
@@ -414,8 +419,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final planName = planObj?['name']?.toString();
     final renewsOn = _creditStatus['renews_on']?.toString();
     final primaryCtaLabel = planObj != null
-        ? 'Upgrade Plan'
-        : (hasPrev ? 'Resubscribe' : 'Subscribe');
+        ? 'Mejorar Plan'
+        : (hasPrev ? 'Reactivar' : 'Suscribirse');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -453,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'CREDIT WALLET',
+                        'BILLETERA DE CRÉDITOS',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -475,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(width: 5),
                           const Text(
-                            'credits available',
+                            'créditos disponibles',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -524,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (renewsOn != null && renewsOn.isNotEmpty) ...[
                         const SizedBox(height: 3),
                         Text(
-                          'Renews on $renewsOn',
+                          'Renueva el $renewsOn',
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -550,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _walletDivider(),
                 _walletLayer('Rollover (70%)', '$rolloverCr cr'),
                 _walletDivider(),
-                _walletLayer('Top-Up', '$topupCr cr'),
+                _walletLayer('Extra', '$topupCr cr'),
                 GestureDetector(
                   onTap: () => showRolloverWalletSheet(
                     context,
@@ -584,7 +589,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
-                  label: const Text('Add Credits', style: TextStyle(fontSize: 12.5)),
+                  label: const Text('Recargar', style: TextStyle(fontSize: 12.5)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -676,7 +681,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Search Pilates, Spa, Yoga in ${_selectedCity.name}...',
+                'Busca Pilates, Spa, Yoga en ${_selectedCity.name}...',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -742,7 +747,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
-                      'FOUNDING MEMBER PERK • 90 DAYS',
+                      'BENEFICIO FUNDADOR • 90 DÍAS',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
@@ -753,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'Refer a friend, get +10 credits',
+                    'Refiere a un amigo, gana +10 créditos',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -762,7 +767,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Share code ${_referralCode()} — credited toward your next paid renewal.',
+                    'Comparte tu código ${_referralCode()} — aplicable a tu próxima renovación.',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.white.withValues(alpha: 0.82),
@@ -784,7 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(Icons.card_giftcard_rounded, color: AppColors.primary, size: 22),
                   SizedBox(height: 4),
                   Text(
-                    'Invite',
+                    'Invitar',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
@@ -912,7 +917,7 @@ class _HomeScreenState extends State<HomeScreen> {
             border: Border.all(color: AppColors.border),
           ),
           child: const Text(
-            'No experiences published yet. Check back soon or explore other cities',
+            'Aún no hay experiencias publicadas. Vuelve pronto o explora otras ciudades.',
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
         ),
@@ -928,7 +933,7 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: visible.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          final cls = visible[index];
+          final cls = visible[index] as Map<String, dynamic>;
           final images = cls['images'] as List?;
           final imageUrl = images != null && images.isNotEmpty
               ? ApiConstants.resolveMediaUrl(images[0]['image']?.toString())
@@ -937,16 +942,27 @@ class _HomeScreenState extends State<HomeScreen> {
           final rating = double.tryParse('${cls['overall_rating'] ?? 0}') ?? 0.0;
           final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
           final isFav = cls['is_favorite'] == true;
-          final studioName = cls['studio_name']?.toString() ?? 'Movana Partner';
+          final studioName = cls['studio_name']?.toString() ?? 'Estudio Aliado';
           final studioAddr = cls['studio_address']?.toString() ?? _selectedCity.fullLabel;
           final startTime = _formatTime(cls['start_time']);
+          final effectiveDate = MovanaDates.resolveEffectiveDate(cls);
+          final dateLabel = MovanaDates.formatShortEs(effectiveDate);
+          final isActiveSub = _creditStatus['is_active'] == true;
 
           return GestureDetector(
-            onTap: () => Navigator.pushNamed(
-              context,
-              AppRoutes.classDetails,
-              arguments: cls['id'],
-            ),
+            onTap: () async {
+              final res = await Navigator.pushNamed(
+                context,
+                AppRoutes.classDetails,
+                arguments: {
+                  'classId': cls['id'],
+                  'selectedDate': effectiveDate,
+                },
+              );
+              if (res is bool && mounted) {
+                setState(() => cls['is_favorite'] = res);
+              }
+            },
             child: Container(
               width: 224,
               decoration: BoxDecoration(
@@ -1003,10 +1019,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         top: 8,
                         right: 8,
                         child: GestureDetector(
-                          onTap: () => _toggleClassFav(index),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _toggleClassFav(cls),
                           child: Container(
-                            width: 30,
-                            height: 30,
+                            width: 32,
+                            height: 32,
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.92),
                               shape: BoxShape.circle,
@@ -1037,7 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  cls['category']?.toString() ?? 'Wellness',
+                                  cls['category']?.toString() ?? 'Bienestar',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -1050,7 +1067,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const Icon(Icons.star_rounded, size: 14, color: AppColors.accentGold),
                                   const SizedBox(width: 2),
                                   Text(
-                                    rating > 0 ? rating.toStringAsFixed(1) : 'New',
+                                    rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
@@ -1063,7 +1080,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            cls['name']?.toString() ?? 'Experience',
+                            cls['name']?.toString() ?? 'Experiencia',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1087,7 +1104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                '$startTime • $spots spots',
+                                '$startTime • $spots cupos',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -1095,18 +1112,25 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               GestureDetector(
+                                behavior: HitTestBehavior.opaque,
                                 onTap: () => showInstantBookConfirmSheet(
                                   context,
-                                  cls: Map<String, dynamic>.from(cls as Map),
+                                  cls: Map<String, dynamic>.from(cls),
                                   studioName: studioName,
                                   studioAddress: studioAddr,
                                   totalCredits: _totalCredits(),
-                                  dateLabel: cls['date']?.toString() ?? 'Upcoming',
+                                  isActiveSubscription: isActiveSub,
+                                  dateLabel: dateLabel,
                                   timeStr: startTime,
                                   onBooked: _loadData,
+                                  onSubscribeFirst: () => showUpgradePlanSheet(
+                                    context,
+                                    creditStatus: _creditStatus,
+                                    onSuccess: _loadData,
+                                  ),
                                   onNeedCredits: () => showAddCreditsSheet(
                                     context,
-                                    isActiveSubscription: _creditStatus['is_active'] == true,
+                                    isActiveSubscription: isActiveSub,
                                     onSuccess: _loadData,
                                   ),
                                 ),
@@ -1117,7 +1141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: const Text(
-                                    'Book',
+                                    'Reservar',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
@@ -1155,7 +1179,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: AppColors.border),
             ),
             child: const Text(
-              'No partners available right now. Check back soon or explore other cities',
+              'No hay estudios disponibles ahora mismo. Vuelve pronto o explora otras ciudades.',
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ),
@@ -1169,7 +1193,7 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: partners.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
-          final studio = Map<String, dynamic>.from(partners[index] as Map);
+          final studio = partners[index] as Map<String, dynamic>;
           final cover = ApiConstants.resolveMediaUrl(studio['cover_photo']?.toString());
           final rating = double.tryParse('${studio['average_rating'] ?? 0}') ?? 0.0;
           final reviews = int.tryParse('${studio['review_count'] ?? 0}') ?? 0;
@@ -1180,11 +1204,14 @@ class _HomeScreenState extends State<HomeScreen> {
           final endCr = studio['end_credit'] ?? 6;
 
           return GestureDetector(
-            onTap: () => Navigator.pushNamed(
-              context,
-              AppRoutes.studioDetails,
-              arguments: studio['id'],
-            ),
+            onTap: () async {
+              await Navigator.pushNamed(
+                context,
+                AppRoutes.studioDetails,
+                arguments: studio['id'],
+              );
+              if (mounted) _loadData();
+            },
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -1231,7 +1258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
-                                  'NEW',
+                                  'NUEVO',
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w800,
@@ -1246,7 +1273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                studio['primary_category']?.toString() ?? 'Wellness',
+                                studio['primary_category']?.toString() ?? 'Bienestar',
                                 style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -1256,7 +1283,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const Spacer(),
                             GestureDetector(
-                              onTap: () => _toggleStudioFav(partners[index] as Map<String, dynamic>),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _toggleStudioFav(studio),
                               child: Icon(
                                 isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                 size: 20,
@@ -1267,7 +1295,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          studio['name']?.toString() ?? 'Partner Studio',
+                          studio['name']?.toString() ?? 'Estudio Aliado',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1292,7 +1320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const Icon(Icons.star_rounded, size: 15, color: AppColors.accentGold),
                             const SizedBox(width: 3),
                             Text(
-                              rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'New Partner',
+                              rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'Nuevo Aliado',
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,

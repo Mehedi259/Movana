@@ -68,17 +68,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
-        title: const Text('Free Cancellation (+12h)', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+        title: const Text('Cancelación Gratuita (+12h)', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
         content: const Text(
-          'Cancel this reservation and return all spent credits immediately to your Movana wallet?',
+          '¿Deseas cancelar esta reserva y recibir todos tus créditos de vuelta de inmediato en tu billetera Movana?',
           style: TextStyle(color: AppColors.textSecondary),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep Reservation')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Mantener reserva')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(120, 40)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Cancel & Refund'),
+            child: const Text('Cancelar y reembolsar'),
           ),
         ],
       ),
@@ -91,7 +91,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
       await _fetchBookings();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Reservation cancelled & credits refunded.')),
+          const SnackBar(content: Text('Reserva cancelada y créditos devueltos a tu billetera.')),
         );
       }
     } catch (e) {
@@ -152,7 +152,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: const Text(
-                        'ACTIVE CHECK-IN PASS • SYNCED TO PARTNER',
+                        'PASE CHECK-IN ACTIVO • SINCRONIZADO',
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.cream),
                       ),
                     ),
@@ -174,7 +174,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '$studioName • $date at $timeStr',
+                      '$studioName • $date a las $timeStr',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85)),
                     ),
@@ -183,7 +183,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Show this check-in code at the partner front desk 10 minutes before your session begins.',
+                'Muestra este código en la recepción del estudio 10 minutos antes de iniciar tu experiencia.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
               ),
@@ -197,14 +197,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$q'), mode: LaunchMode.externalApplication);
                       },
                       icon: const Icon(Icons.directions_rounded, size: 17),
-                      label: const Text('Directions'),
+                      label: const Text('Cómo llegar'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Done'),
+                      child: const Text('Listo'),
                     ),
                   ),
                 ],
@@ -219,7 +219,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   void _showContactPartnerCancelSheet(Map<String, dynamic> item) {
     final studio = item['studio'] is Map ? item['studio'] as Map : {};
     final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
-    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Partner Studio';
+    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Estudio Aliado';
     final phone = (studio['phone'] ?? '').toString().trim();
     final email = (studio['email'] ?? '').toString().trim();
     final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
@@ -240,12 +240,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Less than 12 Hours Before Start',
+                'Menos de 12 horas para el inicio',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
               ),
               const SizedBox(height: 6),
               Text(
-                'Self-cancellation closes 12 hours prior to start time. Please contact $studioName directly regarding pass $code:',
+                'La autocancelación cierra 12 horas antes de la clase. Contacta directamente con $studioName por tu pase $code:',
                 style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 16),
@@ -263,15 +263,15 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 OutlinedButton.icon(
                   onPressed: () => launchUrl(Uri.parse('tel:$phone')),
                   icon: const Icon(Icons.phone_outlined, size: 18),
-                  label: Text('Call Partner ($phone)'),
+                  label: Text('Llamar al estudio ($phone)'),
                 ),
                 const SizedBox(height: 10),
               ],
               if (email.isNotEmpty)
                 OutlinedButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('mailto:$email?subject=Movana Booking $code')),
+                  onPressed: () => launchUrl(Uri.parse('mailto:$email?subject=Reserva Movana $code')),
                   icon: const Icon(Icons.email_outlined, size: 18),
-                  label: Text('Email $email'),
+                  label: Text('Correo $email'),
                 ),
               if (phone.isEmpty && email.isEmpty)
                 OutlinedButton.icon(
@@ -280,7 +280,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     Navigator.pushNamed(context, AppRoutes.contactSupport);
                   },
                   icon: const Icon(Icons.headset_mic_outlined, size: 18),
-                  label: const Text('Contact Movana Support'),
+                  label: const Text('Contactar Soporte Movana'),
                 ),
             ],
           ),
@@ -322,23 +322,23 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Rate $className',
+                      'Calificar $className',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
                     Text(
-                      'With $specialist • 3-Part Movana Rating',
+                      'Con $specialist • Calificación Movana en 3 criterios',
                       style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 16),
-                    _ratingRow('Partner Venue & Cleanliness', partnerRating, (v) => setSheet(() => partnerRating = v)),
-                    _ratingRow('Experience & Atmosphere', experienceRating, (v) => setSheet(() => experienceRating = v)),
-                    _ratingRow('Specialist & Coaching', specialistRating, (v) => setSheet(() => specialistRating = v)),
+                    _ratingRow('Instalaciones y limpieza del estudio', partnerRating, (v) => setSheet(() => partnerRating = v)),
+                    _ratingRow('Experiencia y ambiente', experienceRating, (v) => setSheet(() => experienceRating = v)),
+                    _ratingRow('Especialista / instructor', specialistRating, (v) => setSheet(() => specialistRating = v)),
                     const SizedBox(height: 12),
                     TextField(
                       controller: commentCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        hintText: 'Share a note about your visit (optional)...',
+                        hintText: 'Cuéntanos sobre tu visita (opcional)...',
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -349,7 +349,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                               setSheet(() => submitting = true);
                               final avg = ((partnerRating + experienceRating + specialistRating) / 3).round().clamp(1, 5);
                               final formattedNote =
-                                  '[Partner: $partnerRating★ | Experience: $experienceRating★ | Specialist: $specialistRating★] ${commentCtrl.text.trim()}'.trim();
+                                  '[Estudio: $partnerRating★ | Experiencia: $experienceRating★ | Especialista: $specialistRating★] ${commentCtrl.text.trim()}'.trim();
                               try {
                                 await BookingService.submitReview(
                                   classId: classId,
@@ -359,7 +359,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                 if (ctx.mounted) {
                                   Navigator.pop(ctx);
                                   ScaffoldMessenger.of(ctx).showSnackBar(
-                                    const SnackBar(content: Text('Thank you! Your review has been published.')),
+                                    const SnackBar(content: Text('¡Gracias! Tu reseña ha sido publicada.')),
                                   );
                                 }
                               } catch (e) {
@@ -373,7 +373,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             },
                       child: submitting
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Submit Review'),
+                          : const Text('Enviar Reseña'),
                     ),
                   ],
                 ),
@@ -429,7 +429,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 12),
               child: Text(
-                'Reservations',
+                'Reservas',
                 style: TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
@@ -448,9 +448,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 child: Row(
                   children: [
-                    _segTab('Upcoming (${_upcoming.length})', 0),
-                    _segTab('Past (${_past.length})', 1),
-                    _segTab('Cancelled (${_cancelled.length})', 2),
+                    _segTab('Próximas (${_upcoming.length})', 0),
+                    _segTab('Pasadas (${_past.length})', 1),
+                    _segTab('Canceladas (${_cancelled.length})', 2),
                   ],
                 ),
               ),
@@ -468,7 +468,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                               children: [
                                 Text(_error!, textAlign: TextAlign.center),
                                 const SizedBox(height: 12),
-                                ElevatedButton(onPressed: _fetchBookings, child: const Text('Retry')),
+                                ElevatedButton(onPressed: _fetchBookings, child: const Text('Reintentar')),
                               ],
                             ),
                           ),
@@ -539,13 +539,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  "You don't have any upcoming reservations",
+                  'Aún no tienes reservas próximas',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Your confirmed reservations and instant check-in passes appear here.',
+                  'Tus reservas confirmadas y pases de check-in aparecerán aquí.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
                 ),
@@ -558,7 +558,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                             creditStatus: _creditStatus,
                             onSuccess: _fetchBookings,
                           ),
-                  child: Text(isActive ? 'Start Exploring' : 'Subscribe'),
+                  child: Text(isActive ? 'Explorar Experiencias' : 'Suscribirme'),
                 ),
               ],
             ),
@@ -566,7 +566,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           if (_past.isNotEmpty) ...[
             const SizedBox(height: 24),
             const Text(
-              'Recent Past Visits',
+              'Visitas Recientes',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
             ),
             const SizedBox(height: 10),
@@ -607,7 +607,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
                     child: Text(
-                      '$code • Confirmed',
+                      '$code • Confirmada',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
                   ),
@@ -619,17 +619,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                cls['name']?.toString() ?? 'Experience',
+                cls['name']?.toString() ?? 'Experiencia',
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
               ),
               const SizedBox(height: 4),
               Text(
-                '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • ${cls['date'] ?? 'Upcoming'} at $timeStr',
+                '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • ${cls['date'] ?? 'Próxima'} a las $timeStr',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 3),
               Text(
-                'Specialist: ${cls['instructor_name'] ?? 'Staff'} • ${studio['full_address'] ?? cls['location'] ?? 'Ecuador'}',
+                'Especialista: ${cls['instructor_name'] ?? 'Staff'} • ${studio['full_address'] ?? cls['location'] ?? 'Ecuador'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
@@ -642,7 +642,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       onPressed: () => _showCheckInPassSheet(item),
                       style: ElevatedButton.styleFrom(minimumSize: const Size(0, 42)),
                       icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                      label: const Text('Check-in Pass', style: TextStyle(fontSize: 12.5)),
+                      label: const Text('Pase Check-in', style: TextStyle(fontSize: 12.5)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -655,7 +655,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         side: BorderSide(color: canCancel ? const Color(0xFFFECACA) : AppColors.accentGold.withValues(alpha: 0.45)),
                       ),
                       child: Text(
-                        canCancel ? 'Cancel (+12h Free)' : 'Contact Partner',
+                        canCancel ? 'Cancelar (+12h)' : 'Contactar estudio',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -680,7 +680,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           SizedBox(height: 10),
           Center(
             child: Text(
-              "You don't have any past reservations at this moment",
+              'No tienes reservas pasadas por el momento',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
             ),
@@ -718,17 +718,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${cls['date'] ?? 'Completed'} • $timeStr',
+                  '${cls['date'] ?? 'Completada'} • $timeStr',
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  cls['name']?.toString() ?? 'Experience',
+                  cls['name']?.toString() ?? 'Experiencia',
                   style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • $credits cr',
+                  '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • $credits cr',
                   style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
               ],
@@ -740,7 +740,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               minimumSize: const Size(96, 38),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: const Text('Review ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            child: const Text('Calificar ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -756,7 +756,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           SizedBox(height: 10),
           Center(
             child: Text(
-              "You don't have any cancelled reservations at this moment",
+              'No tienes reservas canceladas por el momento',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
             ),
@@ -787,12 +787,12 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      cls['name']?.toString() ?? 'Experience',
+                      cls['name']?.toString() ?? 'Experiencia',
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${studio['name'] ?? cls['studio_name'] ?? 'Partner'} • ${cls['date'] ?? ''}',
+                      '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • ${cls['date'] ?? ''}',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
@@ -802,7 +802,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
                 child: Text(
-                  '+$refunded cr refunded',
+                  '+$refunded cr devueltos',
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
               ),

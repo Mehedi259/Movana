@@ -3,28 +3,28 @@ class AppStrings {
   static const String appName = 'Movana';
   
   // Onboarding
-  static const String onboarding1Title = 'Welcome to Movana';
-  static const String onboarding2Title = 'Find Your Studio';
-  static const String onboarding3Title = 'Book Your Class';
+  static const String onboarding1Title = 'Bienvenido a Movana';
+  static const String onboarding2Title = 'Encuentra tu estudio';
+  static const String onboarding3Title = 'Reserva tu experiencia';
   
   // Auth
-  static const String login = 'Login';
-  static const String signUp = 'Sign Up';
-  static const String forgotPassword = 'Forgot Password?';
-  static const String resetPassword = 'Reset Password';
-  static const String verification = 'Verification';
+  static const String login = 'Iniciar sesión';
+  static const String signUp = 'Crear cuenta';
+  static const String forgotPassword = '¿Olvidaste tu contraseña?';
+  static const String resetPassword = 'Restablecer contraseña';
+  static const String verification = 'Verificación';
   
   // Navigation
-  static const String home = 'Home';
-  static const String search = 'Search';
-  static const String bookings = 'Bookings';
-  static const String favorites = 'Favorites';
-  static const String profile = 'Profile';
+  static const String home = 'Inicio';
+  static const String search = 'Buscar';
+  static const String bookings = 'Reservas';
+  static const String favorites = 'Favoritos';
+  static const String profile = 'Perfil';
   
   // Common
-  static const String next = 'Next';
-  static const String skip = 'Skip';
-  static const String submit = 'Submit';
-  static const String cancel = 'Cancel';
-  static const String save = 'Save';
+  static const String next = 'Siguiente';
+  static const String skip = 'Omitir';
+  static const String submit = 'Enviar';
+  static const String cancel = 'Cancelar';
+  static const String save = 'Guardar';
 }

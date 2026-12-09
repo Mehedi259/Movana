@@ -3,8 +3,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/movana_cities.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_button.dart';
+import '../../../home/services/home_service.dart';
 import '../../services/profile_service.dart';
 
 class LocationPreferencesScreen extends StatefulWidget {
@@ -24,11 +26,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
   double _lat = -0.180653;
   double _lng = -78.467838;
 
-  final List<Map<String, dynamic>> _ecuadorCities = [
-    {'name': 'Quito, Ecuador', 'lat': -0.180653, 'lng': -78.467838},
-    {'name': 'Guayaquil, Ecuador', 'lat': -2.170998, 'lng': -79.922359},
-    {'name': 'Cuenca, Ecuador', 'lat': -2.900128, 'lng': -79.005896},
-  ];
+  List<MovanaCity> _ecuadorCities = List<MovanaCity>.from(ecuadorCities);
 
   @override
   void initState() {
@@ -37,6 +35,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
   }
 
   Future<void> _loadPrefs() async {
+    final loadedCities = await HomeService.getCities().catchError((_) => ecuadorCities);
     final prefs = await SharedPrefsHelper.getLocationPrefs();
     try {
       final profile = await ProfileService.getProfile();
@@ -47,6 +46,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
 
     if (mounted) {
       setState(() {
+        _ecuadorCities = loadedCities;
         _currentCity = prefs['city'];
         _lat = prefs['lat'];
         _lng = prefs['lng'];
@@ -75,7 +75,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
         });
         _mapController.move(LatLng(_lat, _lng), 13.0);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('GPS coordinates updated')),
+          const SnackBar(content: Text('Ubicación GPS actualizada')),
         );
       }
     } catch (_) {}
@@ -99,7 +99,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
       Navigator.pop(context, true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Location preferences saved'),
+          content: Text('Preferencias de ubicación guardadas'),
           backgroundColor: Colors.green,
         ),
       );
@@ -111,7 +111,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Location Preferences'),
+        title: const Text('Preferencias de Ubicación'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -126,7 +126,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'CURRENT CITY',
+                      'CIUDAD ACTUAL',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -149,7 +149,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
                 ),
                 OutlinedButton(
                   onPressed: _useCurrentGps,
-                  child: const Text('Use GPS'),
+                  child: const Text('Usar GPS'),
                 ),
               ],
             ),
@@ -157,17 +157,17 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
             Wrap(
               spacing: 8,
               children: _ecuadorCities.map((c) {
-                final selected = _currentCity == c['name'];
+                final selected = _currentCity.toLowerCase().contains(c.name.toLowerCase());
                 return ChoiceChip(
-                  label: Text(c['name'].toString().split(',').first),
+                  label: Text(c.name),
                   selected: selected,
                   selectedColor: AppColors.primary,
                   labelStyle: TextStyle(color: selected ? Colors.white : Colors.black87),
                   onSelected: (_) {
                     setState(() {
-                      _currentCity = c['name'];
-                      _lat = c['lat'];
-                      _lng = c['lng'];
+                      _currentCity = c.fullLabel;
+                      _lat = c.lat;
+                      _lng = c.lng;
                     });
                     _mapController.move(LatLng(_lat, _lng), 12.5);
                   },
@@ -209,7 +209,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Search Radius',
+                  'Radio de búsqueda',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Container(
@@ -244,23 +244,23 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
             const SizedBox(height: 20),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Use Precise Location', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Allow app to use your GPS location'),
+              title: const Text('Usar ubicación precisa', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Permitir que la app use tu ubicación GPS'),
               activeThumbColor: AppColors.primary,
               value: _usePreciseLocation,
               onChanged: (v) => setState(() => _usePreciseLocation = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show nearby cities', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Include studios slightly outside radius'),
+              title: const Text('Mostrar ciudades cercanas', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Incluir estudios cercanos fuera del radio'),
               activeThumbColor: AppColors.primary,
               value: _showNearbyCities,
               onChanged: (v) => setState(() => _showNearbyCities = v),
             ),
             const SizedBox(height: 24),
             CustomButton(
-              text: 'Save Location Preferences',
+              text: 'Guardar Preferencias',
               onPressed: _savePreferences,
               isLoading: _isSaving,
             ),

@@ -42,7 +42,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           setState(() => _isLoading = false);
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Password changed successfully')),
+            const SnackBar(content: Text('Contraseña actualizada correctamente')),
           );
         }
       } catch (e) {
@@ -61,7 +61,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Change Password'),
+        title: const Text('Cambiar contraseña'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -74,7 +74,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 20),
               // Current Password
               const Text(
-                'Current Password',
+                'Contraseña actual',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -102,7 +102,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 24),
               // New Password
               const Text(
-                'New Password',
+                'Nueva contraseña',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -130,7 +130,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 24),
               // Confirm Password
               const Text(
-                'Confirm Password',
+                'Confirmar contraseña',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -141,7 +141,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 controller: _confirmPasswordController,
                 validator: (value) {
                   if (value != _newPasswordController.text) {
-                    return 'Passwords do not match';
+                    return 'Las contraseñas no coinciden';
                   }
                   return null;
                 },
@@ -163,7 +163,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 300),
               // Save Button
               CustomButton(
-                text: 'Save',
+                text: 'Guardar',
                 onPressed: _handleChangePassword,
                 isLoading: _isLoading,
               ),

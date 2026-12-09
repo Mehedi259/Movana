@@ -55,25 +55,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     if (name.isEmpty || email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your full name and a valid email address')),
+        const SnackBar(content: Text('Ingresa tu nombre completo y un correo electrónico válido')),
       );
       return;
     }
     if (pass.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters')),
+        const SnackBar(content: Text('La contraseña debe tener al menos 6 caracteres')),
       );
       return;
     }
     if (pass != pass2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Passwords do not match')),
+        const SnackBar(content: Text('Las contraseñas no coinciden')),
       );
       return;
     }
     if (!_agreeToTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please agree to the Terms and Privacy Policy')),
+        const SnackBar(content: Text('Acepta los Términos y la Política de Privacidad')),
       );
       return;
     }
@@ -94,7 +94,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       // If staging auto-activated (or tokens returned directly), enter Home immediately
       if (res['auto_verified'] == true || res.containsKey('access')) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account created! Welcome to Movana Ecuador.')),
+          const SnackBar(content: Text('¡Cuenta creada! Bienvenido a Movana Ecuador.')),
         );
         Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (route) => false);
       } else {
@@ -116,7 +116,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('Create Account'),
+        title: const Text('Crear cuenta'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -125,7 +125,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Join Movana Ecuador',
+                'Únete a Movana Ecuador',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
@@ -135,7 +135,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'One membership for boutique Pilates, Yoga, Recovery, Spa & Fitness studios.',
+                'Una sola membresía para estudios boutique de Pilates, Yoga, Recuperación, Spa y Fitness.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 24),
@@ -153,8 +153,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
-                        labelText: 'Full Name',
-                        hintText: 'Maria Mora',
+                        labelText: 'Nombre completo',
+                        hintText: 'María Mora',
                         prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                       ),
                     ),
@@ -163,7 +163,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        labelText: 'Email Address',
+                        labelText: 'Correo electrónico',
                         hintText: 'maria.mora@movana.ec',
                         prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
                       ),
@@ -201,8 +201,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             decoration: const InputDecoration(
-                              labelText: 'Phone Number',
-                              hintText: '123456789',
+                              labelText: 'Número de teléfono',
+                              hintText: '0991234567',
                             ),
                           ),
                         ),
@@ -213,8 +213,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       controller: _referralController,
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
-                        labelText: 'Invite / Referral Code (Optional)',
-                        hintText: 'e.g. MARC02',
+                        labelText: 'Código de invitación / referido (opcional)',
+                        hintText: 'ej. MARC02',
                         prefixIcon: Icon(Icons.card_giftcard_outlined, color: AppColors.primary),
                       ),
                     ),
@@ -223,7 +223,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       controller: _passwordController,
                       obscureText: _obscurePassword,
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: 'Contraseña',
                         prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -239,7 +239,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirmPassword,
                       decoration: InputDecoration(
-                        labelText: 'Confirm Password',
+                        labelText: 'Confirmar contraseña',
                         prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -260,7 +260,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                         const Expanded(
                           child: Text(
-                            'I agree to Movana Ecuador Terms & LOPDP Privacy Policy',
+                            'Acepto los Términos de Movana Ecuador y la Política de Privacidad (LOPDP)',
                             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                           ),
                         ),
@@ -275,7 +275,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : const Text('Create Account'),
+                          : const Text('Crear cuenta'),
                     ),
                   ],
                 ),
@@ -285,12 +285,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Text(
-                    'Already have an account? ',
+                    '¿Ya tienes una cuenta? ',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Sign In'),
+                    child: const Text('Iniciar sesión'),
                   ),
                 ],
               ),

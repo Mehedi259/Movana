@@ -11,14 +11,14 @@ class SecurityScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Security'),
+        title: const Text('Seguridad'),
         centerTitle: true,
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _MenuItem(
-            title: 'Change Password',
+            title: 'Cambiar contraseña',
             icon: Icons.chevron_right,
             iconColor: AppColors.textSecondary,
             onTap: () {
@@ -27,7 +27,7 @@ class SecurityScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _MenuItem(
-            title: 'Delete Account',
+            title: 'Eliminar cuenta',
             icon: Icons.delete_outline,
             iconColor: AppColors.error,
             textColor: AppColors.error,
@@ -71,7 +71,7 @@ class SecurityScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Delete Your Account?',
+                  '¿Eliminar tu cuenta?',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 20,
@@ -81,7 +81,7 @@ class SecurityScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'This action permanently deletes your Movana profile, cancels active membership renewals, and forfeits any remaining credits.\n\nNote: Pursuant to Ecuador SRI tax regulations, electronic fiscal invoices remain retained in anonymized tax records for 7 years.',
+                  'Esta acción elimina permanentemente tu perfil de Movana, cancela renovaciones activas de membresía y anula los créditos restantes.\n\nNota: Conforme a la normativa tributaria del SRI en Ecuador, los comprobantes electrónicos emitidos se conservan anonimizados durante 7 años.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -94,7 +94,7 @@ class SecurityScreen extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton(
                     onPressed: isDeleting ? null : () => Navigator.pop(dlgCtx),
-                    child: const Text('Keep My Account'),
+                    child: const Text('Conservar mi cuenta'),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -115,17 +115,17 @@ class SecurityScreen extends StatelessWidget {
                                   builder: (byeCtx) => AlertDialog(
                                     backgroundColor: AppColors.background,
                                     title: const Text(
-                                      'Account Deleted',
+                                      'Cuenta eliminada',
                                       style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
                                     ),
                                     content: const Text(
-                                      'We are sorry to see you go, we hope you enjoyed all the experiences booked on Movana.',
+                                      'Lamentamos verte partir. Esperamos que hayas disfrutado todas las experiencias reservadas en Movana.',
                                       style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45),
                                     ),
                                     actions: [
                                       ElevatedButton(
                                         onPressed: () => Navigator.pop(byeCtx),
-                                        child: const Text('Continue'),
+                                        child: const Text('Continuar'),
                                       ),
                                     ],
                                   ),
@@ -153,7 +153,7 @@ class SecurityScreen extends StatelessWidget {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('Delete My Account'),
+                        : const Text('Eliminar mi cuenta'),
                   ),
                 ),
               ],

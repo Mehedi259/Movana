@@ -72,8 +72,8 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
           SnackBar(
             content: Text(
               code.toString().isNotEmpty
-                  ? 'Support ticket $code submitted!'
-                  : 'Message sent to Movana Support!',
+                  ? '¡Ticket de soporte $code enviado!'
+                  : '¡Mensaje enviado al soporte de Movana!',
             ),
             backgroundColor: Colors.green,
           ),
@@ -97,7 +97,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Support'),
+        title: const Text('Soporte'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -108,22 +108,22 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Subject',
+                'Asunto',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _subjectController,
-                validator: (value) => Validators.required(value, 'Subject'),
+                validator: (value) => Validators.required(value, 'Asunto'),
                 decoration: const InputDecoration(
-                  hintText: 'Short title of your issue or suggestion',
+                  hintText: 'Título breve de tu consulta o inconveniente',
                   filled: true,
                   fillColor: Color(0xFFF5F5F5),
                 ),
               ),
               const SizedBox(height: 24),
               const Text(
-                'Email Address',
+                'Correo electrónico',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
@@ -132,23 +132,23 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                 validator: Validators.email,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
-                  hintText: 'Write your email',
+                  hintText: 'Escribe tu correo',
                   filled: true,
                   fillColor: Color(0xFFF5F5F5),
                 ),
               ),
               const SizedBox(height: 24),
               const Text(
-                'Message',
+                'Mensaje',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _messageController,
-                validator: (value) => Validators.required(value, 'Message'),
+                validator: (value) => Validators.required(value, 'Mensaje'),
                 maxLines: 7,
                 decoration: const InputDecoration(
-                  hintText: 'Please explain what happened...',
+                  hintText: 'Cuéntanos qué ocurrió...',
                   filled: true,
                   fillColor: Color(0xFFF5F5F5),
                   alignLabelWithHint: true,
@@ -175,7 +175,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                       Text(
                         _attachment != null
                             ? _attachment!.path.split('/').last
-                            : 'Attach screenshot (optional)',
+                            : 'Adjuntar captura de pantalla (opcional)',
                         style: const TextStyle(color: Colors.black54, fontSize: 13),
                       ),
                     ],
@@ -184,7 +184,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
               ),
               const SizedBox(height: 32),
               CustomButton(
-                text: 'Send Message',
+                text: 'Enviar mensaje',
                 onPressed: _handleSendMessage,
                 isLoading: _isLoading,
               ),

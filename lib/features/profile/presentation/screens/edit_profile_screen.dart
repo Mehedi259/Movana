@@ -144,7 +144,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         setState(() => _isSaving = false);
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully')),
+          const SnackBar(content: Text('Perfil actualizado correctamente')),
         );
       }
     } catch (e) {
@@ -170,7 +170,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         builder: (dCtx, setDlg) => AlertDialog(
           backgroundColor: AppColors.background,
           title: const Text(
-            'Change Verified Email',
+            'Cambiar correo verificado',
             style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
           ),
           content: Column(
@@ -179,8 +179,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             children: [
               Text(
                 otpSent
-                    ? 'Enter the 6-digit verification code sent to ${newEmailCtrl.text.trim()}.'
-                    : 'Enter your new email address. We will send a 6-digit verification code to confirm it.',
+                    ? 'Ingresa el código de verificación de 6 dígitos enviado a ${newEmailCtrl.text.trim()}.'
+                    : 'Ingresa tu nuevo correo electrónico. Te enviaremos un código de 6 dígitos para confirmarlo.',
                 style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 12),
@@ -189,7 +189,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 enabled: !otpSent && !busy,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
-                  labelText: 'New Email',
+                  labelText: 'Nuevo correo',
                   hintText: 'maria.mora@movana.ec',
                 ),
               ),
@@ -200,7 +200,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   keyboardType: TextInputType.number,
                   maxLength: 6,
                   decoration: const InputDecoration(
-                    labelText: '6-digit Verification Code',
+                    labelText: 'Código de verificación (6 dígitos)',
                     counterText: '',
                   ),
                 ),
@@ -214,7 +214,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           actions: [
             TextButton(
               onPressed: busy ? null : () => Navigator.pop(dCtx),
-              child: const Text('Cancel'),
+              child: const Text('Cancelar'),
             ),
             ElevatedButton(
               onPressed: busy
@@ -223,7 +223,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       if (!otpSent) {
                         final email = newEmailCtrl.text.trim();
                         if (email.isEmpty || !email.contains('@')) {
-                          setDlg(() => err = 'Enter a valid email address.');
+                          setDlg(() => err = 'Ingresa un correo electrónico válido.');
                           return;
                         }
                         setDlg(() {
@@ -245,7 +245,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       } else {
                         final otp = otpCtrl.text.trim();
                         if (otp.length < 4) {
-                          setDlg(() => err = 'Enter the 6-digit code from your email.');
+                          setDlg(() => err = 'Ingresa el código de 6 dígitos que llegó a tu correo.');
                           return;
                         }
                         setDlg(() {
@@ -260,7 +260,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           setState(() => _emailController.text = updatedEmail);
                           if (dCtx.mounted) Navigator.pop(dCtx);
                           messenger.showSnackBar(
-                            SnackBar(content: Text('Email updated to $updatedEmail')),
+                            SnackBar(content: Text('Correo actualizado a $updatedEmail')),
                           );
                         } catch (e) {
                           setDlg(() {
@@ -272,7 +272,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     },
               child: busy
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(otpSent ? 'Verify & Update' : 'Send Code'),
+                  : Text(otpSent ? 'Verificar y actualizar' : 'Enviar código'),
             ),
           ],
         ),
@@ -299,7 +299,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Personal Information',
+          'Información personal',
           style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
@@ -390,7 +390,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _fieldLabel('FIRST NAME'),
+                              _fieldLabel('NOMBRE'),
                               TextField(
                                 controller: _firstNameController,
                                 textCapitalization: TextCapitalization.words,
@@ -404,7 +404,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _fieldLabel('LAST NAME'),
+                              _fieldLabel('APELLIDO'),
                               TextField(
                                 controller: _lastNameController,
                                 textCapitalization: TextCapitalization.words,
@@ -416,7 +416,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('EMAIL ADDRESS (VERIFIED)'),
+                    _fieldLabel('CORREO ELECTRÓNICO (VERIFICADO)'),
                     Row(
                       children: [
                         Expanded(
@@ -436,12 +436,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          child: const Text('Change', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          child: const Text('Cambiar', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('PHONE NUMBER'),
+                    _fieldLabel('TELÉFONO'),
                     Row(
                       children: [
                         Container(
@@ -485,7 +485,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _fieldLabel('DATE OF BIRTH'),
+                              _fieldLabel('FECHA DE NACIMIENTO'),
                               TextField(
                                 controller: _dobController,
                                 keyboardType: TextInputType.datetime,
@@ -499,15 +499,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _fieldLabel('GENDER'),
+                              _fieldLabel('GÉNERO'),
                               DropdownButtonFormField<String>(
                                 initialValue: ['Female', 'Male', 'Prefer not to say'].contains(_selectedGender)
                                     ? _selectedGender
                                     : 'Female',
                                 items: const [
-                                  DropdownMenuItem(value: 'Female', child: Text('Female')),
-                                  DropdownMenuItem(value: 'Male', child: Text('Male')),
-                                  DropdownMenuItem(value: 'Prefer not to say', child: Text('Prefer not to say')),
+                                  DropdownMenuItem(value: 'Female', child: Text('Femenino')),
+                                  DropdownMenuItem(value: 'Male', child: Text('Masculino')),
+                                  DropdownMenuItem(value: 'Prefer not to say', child: Text('Prefiero no decir')),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setState(() => _selectedGender = val);
@@ -519,7 +519,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _fieldLabel('CITY / REGION'),
+                    _fieldLabel('CIUDAD / REGIÓN'),
                     TextField(
                       controller: _locationController,
                       decoration: const InputDecoration(
@@ -539,7 +539,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Save Changes'),
+                    : const Text('Guardar cambios'),
               ),
             ],
           ),

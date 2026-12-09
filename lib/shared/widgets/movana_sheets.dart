@@ -2,44 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/movana_cities.dart';
+import '../../core/utils/movana_share.dart';
 import '../../core/utils/shared_prefs_helper.dart';
+import '../../features/home/services/home_service.dart';
 import '../../features/profile/presentation/screens/payment_methods_screen.dart';
 import '../../features/profile/services/profile_service.dart';
 import '../../features/reservation/services/booking_service.dart';
 
-class MovanaCity {
-  final String name;
-  final String fullLabel;
-  final double lat;
-  final double lng;
+export '../../core/utils/movana_cities.dart';
 
-  const MovanaCity({
-    required this.name,
-    required this.fullLabel,
-    required this.lat,
-    required this.lng,
-  });
-}
-
-const List<MovanaCity> ecuadorCities = [
-  MovanaCity(name: 'Quito', fullLabel: 'Quito, Ecuador', lat: -0.180653, lng: -78.467838),
-  MovanaCity(name: 'Guayaquil', fullLabel: 'Guayaquil, Ecuador', lat: -2.170998, lng: -79.922359),
-  MovanaCity(name: 'Cuenca', fullLabel: 'Cuenca, Ecuador', lat: -2.900129, lng: -79.005896),
-];
-
-MovanaCity matchEcuadorCity(String? raw) {
-  final lower = (raw ?? '').toLowerCase();
-  for (final c in ecuadorCities) {
-    if (lower.contains(c.name.toLowerCase())) return c;
-  }
-  return ecuadorCities.first;
-}
-
-Widget _sheetShell({required Widget child}) {
+Widget _sheetShell({
+  required Widget child,
+  double maxHeightRatio = 0.84,
+}) {
   return Builder(
     builder: (context) {
       final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-      final maxHeight = MediaQuery.of(context).size.height * 0.90;
+      final maxHeight = MediaQuery.of(context).size.height * maxHeightRatio;
       return SafeArea(
         top: false,
         child: Padding(
@@ -51,26 +31,53 @@ Widget _sheetShell({required Widget child}) {
                 color: AppColors.background,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 14),
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(99),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Non-scrolling drag handle + dismiss icon so swipe-down or tap-X always closes smoothly
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 14, 4),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                         ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: const BoxDecoration(
+                                color: AppColors.creamDark,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close_rounded, size: 16, color: AppColors.primary),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [child],
                       ),
                     ),
-                    child,
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -84,17 +91,21 @@ Future<void> showEcuadorCityPicker(
   BuildContext context, {
   required String currentCity,
   required Future<void> Function(MovanaCity city) onSelected,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final cities = await HomeService.getCities();
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
+    isScrollControlled: true,
     builder: (ctx) {
       return _sheetShell(
+        maxHeightRatio: 0.72,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Select City in Ecuador',
+              'Elige tu ciudad en Ecuador',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -103,11 +114,11 @@ Future<void> showEcuadorCityPicker(
             ),
             const SizedBox(height: 4),
             const Text(
-              'Discover verified studios and experiences in your city.',
+              'Descubre estudios y experiencias verificadas en tu ciudad.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
-            ...ecuadorCities.map((city) {
+            ...cities.map((city) {
               final selected = currentCity.toLowerCase().contains(city.name.toLowerCase());
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -179,7 +190,7 @@ Future<void> showRolloverWalletSheet(
   final total = int.tryParse('${creditStatus['total_available'] ?? (rollover + planCr + topup)}') ??
       (rollover + planCr + topup);
   final planObj = creditStatus['plan'] is Map ? creditStatus['plan'] as Map : null;
-  final planName = planObj?['name']?.toString() ?? 'your plan';
+  final planName = planObj?['name']?.toString() ?? 'tu plan';
   final planMonthly = int.tryParse('${planObj?['credits_per_month'] ?? 0}') ?? 0;
   final rolloverCap = int.tryParse('${creditStatus['rollover_cap'] ?? (planMonthly * 0.7).round()}') ??
       (planMonthly * 0.7).round();
@@ -190,16 +201,20 @@ Future<void> showRolloverWalletSheet(
     isScrollControlled: true,
     builder: (ctx) {
       return _sheetShell(
+        maxHeightRatio: 0.76,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Credit Wallet & Rollover',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
+                const Expanded(
+                  child: Text(
+                    'Billetera de Créditos y Rollover',
+                    style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -208,7 +223,7 @@ Future<void> showRolloverWalletSheet(
                     border: Border.all(color: AppColors.successLight),
                   ),
                   child: Text(
-                    '$total Total Credits',
+                    '$total Créditos',
                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                   ),
                 ),
@@ -216,28 +231,28 @@ Future<void> showRolloverWalletSheet(
             ),
             const SizedBox(height: 8),
             Text(
-              'At monthly renewal, you carry over up to 70% of your unused plan credits${rolloverCap > 0 ? ' (up to $rolloverCap credits on $planName)' : ''} into your next active billing cycle.',
+              'Al renovar cada mes, acumulas hasta el 70% de tus créditos no utilizados${rolloverCap > 0 ? ' (máx. $rolloverCap créditos en $planName)' : ''} para tu siguiente ciclo activo.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
             ),
             const SizedBox(height: 14),
             const Text(
-              'Automatic Credit Usage Order:',
+              'Orden automático de consumo:',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
             ),
             const SizedBox(height: 8),
             _WalletLayerTile(
-              badge: 'USED 1ST • ROLLOVER',
-              title: 'From Last Month (70% Cap)',
+              badge: 'SE USA 1° • ROLLOVER',
+              title: 'Del mes anterior (Tope 70%)',
               credits: rollover,
             ),
             _WalletLayerTile(
-              badge: 'USED 2ND • MONTHLY PLAN',
+              badge: 'SE USA 2° • PLAN MENSUAL',
               title: planName,
               credits: planCr,
             ),
             _WalletLayerTile(
-              badge: 'USED 3RD • ADD-ON PACKS',
-              title: 'Extra Top-Ups (0% Expiry)',
+              badge: 'SE USA 3° • RECARGAS EXTRA',
+              title: 'Créditos Extra (Sin vencimiento)',
               credits: topup,
             ),
             const SizedBox(height: 12),
@@ -246,7 +261,7 @@ Future<void> showRolloverWalletSheet(
                 Navigator.pop(ctx);
                 onAddCredits();
               },
-              child: const Text('+ Add Extra Credits'),
+              child: const Text('+ Agregar Créditos Extra'),
             ),
           ],
         ),
@@ -359,47 +374,48 @@ Future<void> showAddCreditsSheet(
           final cr = int.tryParse('${sel['credits'] ?? 0}') ?? 0;
 
           return _sheetShell(
+            maxHeightRatio: 0.78,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Add Extra Credits',
+                  'Agregar Créditos Extra',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 3),
                 const Text(
-                  'One-time credit top-ups (0% expiration) • Base USD + 15% Ecuador IVA',
+                  'Recargas únicas (sin vencimiento) • Base USD + 15% IVA Ecuador',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                 ),
                 if (!hasActiveSub) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(11),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: AppColors.accentGoldLight,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.accentGold.withValues(alpha: 0.35)),
                     ),
                     child: const Text(
-                      'Active membership required to purchase extra credit packs. Subscribe first to unlock top-ups.',
+                      'Necesitas una membresía activa para comprar paquetes extra. Suscríbete primero para habilitar recargas.',
                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 ...List.generate(packs.length, (idx) {
                   final p = packs[idx];
                   final pBase = double.tryParse('${p['price'] ?? 0}') ?? 0;
                   final pTotal = pBase * 1.15;
                   final isSel = idx == selectedIndex;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(13),
                       onTap: () => setSheetState(() => selectedIndex = idx),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
                           color: isSel ? AppColors.forestSoft : AppColors.surface,
                           borderRadius: BorderRadius.circular(13),
@@ -420,8 +436,8 @@ Future<void> showAddCreditsSheet(
                                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
                                   ),
                                   const Text(
-                                    'Never expires',
-                                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                    'Sin vencimiento',
+                                    style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
                                   ),
                                 ],
                               ),
@@ -446,8 +462,8 @@ Future<void> showAddCreditsSheet(
                   );
                 }),
                 Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(14),
@@ -455,17 +471,16 @@ Future<void> showAddCreditsSheet(
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
                         children: [
-                          const Expanded(
-                            child: Text(
-                              'Paymentez • Nuvei Checkout',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          const Text(
+                            'Paymentez • Nuvei',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
-                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
@@ -473,21 +488,27 @@ Future<void> showAddCreditsSheet(
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
-                              'ECUADOR SRI 15% IVA',
+                              'SRI ECUADOR 15% IVA',
                               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
                             ),
                           ),
                         ],
                       ),
-                      const Divider(height: 16),
+                      const Divider(height: 14),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('${sel['name']} ($cr cr.) Base', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                          Flexible(
+                            child: Text(
+                              '${sel['name']} ($cr cr.) Base',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                            ),
+                          ),
                           Text('\$${base.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -495,7 +516,7 @@ Future<void> showAddCreditsSheet(
                           Text('\$${iva.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -506,14 +527,8 @@ Future<void> showAddCreditsSheet(
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 ElevatedButton(
-                  style: hasActiveSub
-                      ? null
-                      : ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.border,
-                          foregroundColor: AppColors.textMuted,
-                        ),
                   onPressed: hasActiveSub
                       ? () async {
                           final packId = int.tryParse('${sel['id']}') ?? 1;
@@ -521,17 +536,26 @@ Future<void> showAddCreditsSheet(
                           await showNuveiCheckoutSheet(
                             context,
                             orderType: 'credit_pack',
-                            itemLabel: '${sel['name']} (+$cr Credits)',
+                            itemLabel: '${sel['name']} (+$cr Créditos)',
                             baseAmount: base,
                             packId: packId,
                             onSuccess: onSuccess,
                           );
                         }
-                      : null,
+                      : () async {
+                          Navigator.pop(ctx);
+                          final cs = await ProfileService.getCreditStatus().catchError((_) => <String, dynamic>{});
+                          if (!context.mounted) return;
+                          await showUpgradePlanSheet(
+                            context,
+                            creditStatus: cs,
+                            onSuccess: onSuccess,
+                          );
+                        },
                   child: Text(
                     hasActiveSub
-                        ? 'Continue to Nuvei Pay (\$${finalPrice.toStringAsFixed(2)})'
-                        : 'Subscribe First to Purchase Credits',
+                        ? 'Continuar al pago (\$${finalPrice.toStringAsFixed(2)})'
+                        : 'Suscríbete primero para comprar créditos →',
                   ),
                 ),
               ],
@@ -609,10 +633,11 @@ Future<void> showUpgradePlanSheet(
           final diffCr = (targetCredits - curCredits).clamp(0, 9999);
 
           final sheetTitle = curPlan == null
-              ? 'Subscriptions'
-              : (allowAllAndDowngrade ? 'Manage Subscription' : 'Upgrade Plan');
+              ? 'Suscripciones'
+              : (allowAllAndDowngrade ? 'Gestionar Suscripción' : 'Mejorar Plan');
 
           return _sheetShell(
+            maxHeightRatio: 0.80,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -623,8 +648,8 @@ Future<void> showUpgradePlanSheet(
                 const SizedBox(height: 3),
                 Text(
                   curPlan != null
-                      ? 'Current plan: ${curPlan['name']} ($curCredits cr • \$${(curPrice * 1.15).toStringAsFixed(2)}/mo incl. IVA)'
-                      : 'Choose a monthly credit membership (Base USD + 15% IVA)',
+                      ? 'Plan actual: ${curPlan['name']} ($curCredits cr • \$${(curPrice * 1.15).toStringAsFixed(2)}/mes incl. IVA)'
+                      : 'Elige una membresía mensual (Base USD + 15% IVA)',
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 12),
@@ -637,7 +662,7 @@ Future<void> showUpgradePlanSheet(
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Text(
-                      'You are already on the highest monthly plan (Pro). Add extra credits anytime below.',
+                      'Ya estás en el plan mensual más alto (Pro). Puedes recargar créditos extra abajo cuando quieras.',
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                     ),
                   )
@@ -691,11 +716,11 @@ Future<void> showUpgradePlanSheet(
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '\$${(pBase * 1.15).toStringAsFixed(2)}/mo',
+                                '\$${(pBase * 1.15).toStringAsFixed(2)}/mes',
                                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primaryMid),
                               ),
                               Text(
-                                isLower ? 'Downgrade • Base \$${pBase.toStringAsFixed(2)}' : 'Base \$${pBase.toStringAsFixed(2)} + IVA',
+                                isLower ? 'Cambio menor • Base \$${pBase.toStringAsFixed(2)}' : 'Base \$${pBase.toStringAsFixed(2)} + IVA',
                                 style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
                               ),
                             ],
@@ -707,23 +732,23 @@ Future<void> showUpgradePlanSheet(
                 if (curPlan != null && hasTarget) ...[
                   const SizedBox(height: 14),
                   const Text(
-                    'When should this change apply?',
+                    '¿Cuándo deseas aplicar este cambio?',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                   ),
                   const SizedBox(height: 8),
                   _TimingOptionCard(
                     selected: timing == 'now',
-                    title: isUpgrade ? '⚡ Upgrade today' : '⚡ Apply change today',
+                    title: isUpgrade ? '⚡ Mejorar hoy mismo' : '⚡ Aplicar cambio hoy',
                     subtitle: isUpgrade
-                        ? 'Pay \$${diffFinal.toStringAsFixed(2)} difference now and unlock +$diffCr credits immediately.'
-                        : 'Switch to ${target['name']} immediately with no extra charge today.',
+                        ? 'Paga \$${diffFinal.toStringAsFixed(2)} de diferencia hoy y recibe +$diffCr créditos al instante.'
+                        : 'Cambia a ${target['name']} hoy sin cargo adicional.',
                     onTap: () => setSheetState(() => timing = 'now'),
                   ),
                   const SizedBox(height: 8),
                   _TimingOptionCard(
                     selected: timing == 'next',
-                    title: '🗓️ Adjust subscription on my next renewal',
-                    subtitle: 'No change today. Bills \$${(targetPrice * 1.15).toStringAsFixed(2)} on your next renewal.',
+                    title: '🗓️ Ajustar en mi próxima renovación',
+                    subtitle: 'Sin cobro hoy. Se facturará \$${(targetPrice * 1.15).toStringAsFixed(2)} en tu próximo ciclo.',
                     onTap: () => setSheetState(() => timing = 'next'),
                   ),
                 ],
@@ -744,8 +769,8 @@ Future<void> showUpgradePlanSheet(
                                     SnackBar(
                                       content: Text(
                                         timing == 'next'
-                                            ? 'Scheduled ${target['name']} for your next renewal!'
-                                            : 'Plan updated immediately to ${target['name']}!',
+                                            ? '¡${target['name']} programado para tu próxima renovación!'
+                                            : '¡Plan actualizado hoy a ${target['name']}!',
                                       ),
                                     ),
                                   );
@@ -767,8 +792,8 @@ Future<void> showUpgradePlanSheet(
                               context,
                               orderType: curPlan == null ? 'subscription' : 'plan_upgrade',
                               itemLabel: curPlan == null
-                                  ? '${target['name']} Monthly Plan'
-                                  : 'Upgrade to ${target['name']} Plan',
+                                  ? 'Plan Mensual ${target['name']}'
+                                  : 'Upgrade a Plan ${target['name']}',
                               baseAmount: curPlan == null ? targetPrice : diffBase.clamp(1.0, 9999.0),
                               planId: planId,
                               upgradeTiming: timing,
@@ -779,12 +804,12 @@ Future<void> showUpgradePlanSheet(
                         ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : Text(
                             curPlan == null
-                                ? (hasPrev ? 'Resubscribe to ${target['name']}' : 'Pay & Subscribe to ${target['name']}')
+                                ? (hasPrev ? 'Reactivar plan ${target['name']}' : 'Suscribirme a ${target['name']}')
                                 : (timing == 'next'
-                                    ? 'Schedule ${target['name']} for Next Renewal'
+                                    ? 'Programar ${target['name']} para renovación'
                                     : (isUpgrade
-                                        ? 'Pay \$${diffFinal.toStringAsFixed(2)} & Upgrade Now'
-                                        : 'Switch to ${target['name']} Today')),
+                                        ? 'Pagar \$${diffFinal.toStringAsFixed(2)} y mejorar hoy'
+                                        : 'Cambiar a ${target['name']} hoy')),
                           ),
                   ),
                 ],
@@ -800,7 +825,7 @@ Future<void> showUpgradePlanSheet(
                       );
                     },
                     icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                    label: const Text('Add Extra Credits Instead'),
+                    label: const Text('Comprar Créditos Extra'),
                   ),
                 ],
                 if (curPlan != null && allowAllAndDowngrade) ...[
@@ -813,19 +838,19 @@ Future<void> showUpgradePlanSheet(
                             final confirm = await showDialog<bool>(
                               context: ctx,
                               builder: (dCtx) => AlertDialog(
-                                title: const Text('Cancel Subscription?'),
+                                title: const Text('¿Cancelar suscripción?'),
                                 content: const Text(
-                                  'Auto-renewal will be disabled at the end of your current billing period. You keep access to remaining credits until renewal date.',
+                                  'Se desactivará la renovación automática al finalizar tu periodo actual. Mantendrás tus créditos restantes hasta esa fecha.',
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(dCtx, false),
-                                    child: const Text('Keep Subscription'),
+                                    child: const Text('Mantener plan'),
                                   ),
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
                                     onPressed: () => Navigator.pop(dCtx, true),
-                                    child: const Text('Confirm Cancel'),
+                                    child: const Text('Confirmar cancelación'),
                                   ),
                                 ],
                               ),
@@ -837,7 +862,7 @@ Future<void> showUpgradePlanSheet(
                               if (ctx.mounted) {
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('Subscription cancelled at period end.')),
+                                  const SnackBar(content: Text('Suscripción cancelada al cierre del periodo.')),
                                 );
                               }
                               onSuccess();
@@ -851,7 +876,7 @@ Future<void> showUpgradePlanSheet(
                             }
                           },
                     child: const Text(
-                      'Cancel Subscription',
+                      'Cancelar Suscripción',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -929,18 +954,18 @@ Future<void> showFoundingReferralSheet(
                 borderRadius: BorderRadius.circular(999),
               ),
               child: const Text(
-                '🎉 FOUNDING MEMBER PERK',
+                '🎉 BENEFICIO MIEMBRO FUNDADOR',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary),
               ),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Initial Referral Program',
+              'Programa de Referidos',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
             const Text(
-              'As one of our first members, invite friends or family within your first 90 days and earn +10 credits on your next paid subscription per friend who subscribes.',
+              'Como parte de nuestros primeros miembros, invita a amigos durante tus primeros 90 días y gana +10 créditos aplicables a tu próxima suscripción paga por cada amigo que se suscriba.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
             ),
             const SizedBox(height: 12),
@@ -958,7 +983,7 @@ Future<void> showFoundingReferralSheet(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Your Personal Code',
+                        'Tu código personal',
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 2),
@@ -972,10 +997,10 @@ Future<void> showFoundingReferralSheet(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: code));
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('Referral code $code copied!')),
+                        SnackBar(content: Text('¡Código $code copiado al portapapeles!')),
                       );
                     },
-                    child: const Text('Copy Code'),
+                    child: const Text('Copiar código'),
                   ),
                 ],
               ),
@@ -984,13 +1009,13 @@ Future<void> showFoundingReferralSheet(
             ElevatedButton.icon(
               onPressed: () async {
                 final text = Uri.encodeComponent(
-                  "Come join me on Movana! Sign up with my invite code $code to book your first experience and see what I'm up to.\n\n📲 Get the app: https://movana.ec/#download\n🌐 Learn more: https://movana.ec",
+                  '¡Únete conmigo a Movana Ecuador! 🌿 Regístrate usando mi código de invitación $code para reservar tu primera experiencia de bienestar.\n\n📲 Descarga la app para iOS y Android aquí: ${MovanaShare.downloadUrl}\n🌐 Conoce más: ${MovanaShare.webUrl}',
                 );
                 final uri = Uri.parse('https://wa.me/?text=$text');
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               },
               icon: const Icon(Icons.share_rounded, size: 18),
-              label: const Text('Refer someone via WhatsApp'),
+              label: const Text('Invitar por WhatsApp'),
             ),
           ],
         ),
@@ -1005,14 +1030,16 @@ Future<void> showInstantBookConfirmSheet(
   required String studioName,
   required String studioAddress,
   required int totalCredits,
+  bool isActiveSubscription = true,
   required String dateLabel,
   required String timeStr,
   required VoidCallback onBooked,
   required VoidCallback onNeedCredits,
+  VoidCallback? onSubscribeFirst,
 }) async {
   final cost = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
   final classId = int.tryParse('${cls['id'] ?? 0}') ?? 0;
-  final hasEnough = totalCredits >= cost;
+  final hasEnough = isActiveSubscription && totalCredits >= cost;
   bool booking = false;
 
   await showModalBottomSheet<void>(
@@ -1027,7 +1054,7 @@ Future<void> showInstantBookConfirmSheet(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Confirm Experience Booking',
+                  'Confirmar Reserva',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 10),
@@ -1042,23 +1069,23 @@ Future<void> showInstantBookConfirmSheet(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        cls['name']?.toString() ?? 'Experience',
+                        cls['name']?.toString() ?? 'Experiencia',
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 6),
-                      Text('🏢 Partner: $studioName ($studioAddress)', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text('🏢 Estudio: $studioName ($studioAddress)', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       const SizedBox(height: 3),
-                      Text('👤 Specialist: ${cls['instructor_name'] ?? 'Studio Staff'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text('👤 Especialista: ${cls['instructor_name'] ?? 'Staff del estudio'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       const SizedBox(height: 3),
-                      Text('📅 $dateLabel at $timeStr', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                      Text('📅 $dateLabel a las $timeStr', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                       const SizedBox(height: 3),
-                      Text('⚡ Cost: $cost credits (Wallet balance: $totalCredits cr)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                      Text('⚡ Costo: $cost créditos (Tu saldo: $totalCredits cr)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  '✓ Instant check-in pass created and synced to Partner Dashboard.\n✓ Free self-cancellation up to 12 hours before start time.',
+                  '✓ Pase de check-in inmediato sincronizado con el estudio.\n✓ Cancelación gratuita hasta 12 horas antes de iniciar.',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.45),
                 ),
                 const SizedBox(height: 14),
@@ -1073,7 +1100,7 @@ Future<void> showInstantBookConfirmSheet(
                               if (ctx.mounted) {
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('Reservation confirmed! Pass synced to Bookings.')),
+                                  const SnackBar(content: Text('¡Reserva confirmada! Pase disponible en tus Reservas.')),
                                 );
                               }
                               onBooked();
@@ -1083,7 +1110,13 @@ Future<void> showInstantBookConfirmSheet(
                               if (ctx.mounted) {
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(msg)));
-                                if (msg.toLowerCase().contains('credit') || msg.toLowerCase().contains('subscription')) {
+                                if (!isActiveSubscription || msg.toLowerCase().contains('suscrip') || msg.toLowerCase().contains('subscription')) {
+                                  if (onSubscribeFirst != null) {
+                                    onSubscribeFirst();
+                                  } else {
+                                    showUpgradePlanSheet(context, creditStatus: const {}, onSuccess: onBooked);
+                                  }
+                                } else if (msg.toLowerCase().contains('credit') || msg.toLowerCase().contains('crédito')) {
                                   onNeedCredits();
                                 }
                               }
@@ -1091,7 +1124,7 @@ Future<void> showInstantBookConfirmSheet(
                           },
                     child: booking
                         ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text('Confirm Reservation (-$cost Credits)'),
+                        : Text('Confirmar Reserva (-$cost Créditos)'),
                   )
                 else ...[
                   Container(
@@ -1102,7 +1135,9 @@ Future<void> showInstantBookConfirmSheet(
                       border: Border.all(color: const Color(0xFFFECACA)),
                     ),
                     child: Text(
-                      'Insufficient Credits ($totalCredits / $cost cr). Add credits or upgrade your plan to book.',
+                      !isActiveSubscription
+                          ? 'Necesitas una membresía activa para reservar ($totalCredits / $cost cr). Suscríbete a un plan para comenzar.'
+                          : 'Créditos insuficientes ($totalCredits / $cost cr). Recarga créditos extra o mejora tu plan para reservar.',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.error),
                     ),
                   ),
@@ -1110,9 +1145,21 @@ Future<void> showInstantBookConfirmSheet(
                   ElevatedButton(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      onNeedCredits();
+                      if (!isActiveSubscription) {
+                        if (onSubscribeFirst != null) {
+                          onSubscribeFirst();
+                        } else {
+                          showUpgradePlanSheet(context, creditStatus: const {}, onSuccess: onBooked);
+                        }
+                      } else {
+                        onNeedCredits();
+                      }
                     },
-                    child: const Text('+ Add Credits / Manage Plan →'),
+                    child: Text(
+                      !isActiveSubscription
+                          ? 'Ver Planes y Suscribirme →'
+                          : '+ Agregar Créditos / Mejorar Plan →',
+                    ),
                   ),
                 ],
               ],
@@ -1145,7 +1192,7 @@ Future<void> _showNuveiReceiptSheet(
               borderRadius: BorderRadius.circular(999),
             ),
             child: const Text(
-              '✓ PAYMENT APPROVED • NUVEI ECUADOR',
+              '✓ PAGO APROBADO • NUVEI ECUADOR',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary),
             ),
           ),
@@ -1164,29 +1211,29 @@ Future<void> _showNuveiReceiptSheet(
             ),
             child: Column(
               children: [
-                _receiptLine('Transaction ID (DF)', '${receipt['transaction_id'] ?? 'N/A'}'),
-                _receiptLine('Authorization Code', '${receipt['authorization_code'] ?? 'N/A'}'),
-                _receiptLine('Reference', '${receipt['dev_reference'] ?? 'N/A'}'),
+                _receiptLine('ID de Transacción (DF)', '${receipt['transaction_id'] ?? 'N/D'}'),
+                _receiptLine('Código de Autorización', '${receipt['authorization_code'] ?? 'N/D'}'),
+                _receiptLine('Referencia', '${receipt['dev_reference'] ?? 'N/D'}'),
                 if (receipt['taxable_amount'] != null)
                   _receiptLine('Subtotal', '\$${receipt['taxable_amount']} USD'),
                 if (receipt['vat'] != null)
                   _receiptLine('IVA Ecuador (15%)', '\$${receipt['vat']} USD'),
                 if (receipt['amount'] != null)
-                  _receiptLine('Total Paid', '\$${receipt['amount']} USD', bold: true),
+                  _receiptLine('Total Pagado', '\$${receipt['amount']} USD', bold: true),
                 if (receipt['card_last4'] != null && '${receipt['card_last4']}'.isNotEmpty)
-                  _receiptLine('Card', '${(receipt['card_brand'] ?? 'CARD').toString().toUpperCase()} •••• ${receipt['card_last4']}'),
+                  _receiptLine('Tarjeta', '${(receipt['card_brand'] ?? 'TARJETA').toString().toUpperCase()} •••• ${receipt['card_last4']}'),
               ],
             ),
           ),
           const SizedBox(height: 10),
           const Text(
-            'A bank-compliant confirmation receipt email has been sent to your registered email address.',
+            'Hemos enviado tu comprobante de pago autorizado a tu correo electrónico registrado.',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
           ),
           const SizedBox(height: 14),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Done'),
+            child: const Text('Listo'),
           ),
         ],
       ),
@@ -1229,19 +1276,19 @@ Future<Map<String, dynamic>?> _showNuveiVerifyOtpDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDlg) => AlertDialog(
         backgroundColor: AppColors.background,
-        title: const Text('Nuvei Security Verification', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+        title: const Text('Verificación de Seguridad Nuvei', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Enter the $verifyType verification code / amount requested by your issuing bank for transaction $transactionId:',
+              'Ingresa el código o monto de verificación ($verifyType) solicitado por tu banco emisor para la transacción $transactionId:',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: codeCtrl,
-              decoration: const InputDecoration(labelText: 'Verification Code / Value'),
+              decoration: const InputDecoration(labelText: 'Código / Valor de Verificación'),
             ),
             if (errorText != null) ...[
               const SizedBox(height: 8),
@@ -1250,13 +1297,13 @@ Future<Map<String, dynamic>?> _showNuveiVerifyOtpDialog(
           ],
         ),
         actions: [
-          TextButton(onPressed: verifying ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: verifying ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
           ElevatedButton(
             onPressed: verifying
                 ? null
                 : () async {
                     if (codeCtrl.text.trim().isEmpty) {
-                      setDlg(() => errorText = 'Please enter verification value.');
+                      setDlg(() => errorText = 'Por favor ingresa el valor de verificación.');
                       return;
                     }
                     setDlg(() {
@@ -1279,7 +1326,7 @@ Future<Map<String, dynamic>?> _showNuveiVerifyOtpDialog(
                   },
             child: verifying
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('Verify'),
+                : const Text('Verificar'),
           ),
         ],
       ),
@@ -1296,18 +1343,18 @@ String? _validateSriBillingInput({
   final numClean = idNumber.trim();
   if (idType != '07') {
     if (legalName.trim().length < 2) {
-      return 'Please enter full name or legal name for billing.';
+      return 'Ingresa tu nombre completo o razón social para la facturación.';
     }
     if (idType == '05') {
       if (!RegExp(r'^\d{10}$').hasMatch(numClean)) {
-        return 'Ecuador Cédula must be 10 digits.';
+        return 'La Cédula ecuatoriana debe tener 10 dígitos.';
       }
       final prov = int.parse(numClean.substring(0, 2));
       final third = int.parse(numClean[2]);
       if ((prov < 1 || prov > 24) && prov != 30) {
-        return 'Invalid Ecuador province code in Cédula.';
+        return 'Código de provincia inválido en la Cédula.';
       }
-      if (third >= 6) return 'Invalid third digit in Cédula.';
+      if (third >= 6) return 'Tercer dígito inválido en la Cédula.';
       const coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];
       var total = 0;
       for (var i = 0; i < 9; i++) {
@@ -1317,21 +1364,21 @@ String? _validateSriBillingInput({
       }
       final check = (10 - (total % 10)) % 10;
       if (check != int.parse(numClean[9])) {
-        return 'Invalid Ecuador Cédula check digit.';
+        return 'Dígito verificador de Cédula inválido.';
       }
     } else if (idType == '04') {
       if (!RegExp(r'^\d{13}$').hasMatch(numClean) || !numClean.endsWith('001')) {
-        return 'Ecuador RUC must be 13 digits ending in 001.';
+        return 'El RUC ecuatoriano debe tener 13 dígitos y terminar en 001.';
       }
     } else {
       if (numClean.length < 5) {
-        return 'ID / Passport number must be at least 5 characters.';
+        return 'El número de identificación o pasaporte debe tener al menos 5 caracteres.';
       }
     }
   }
   final e = email.trim();
   if (e.isEmpty || !e.contains('@') || !e.contains('.')) {
-    return 'Please enter a valid billing email.';
+    return 'Ingresa un correo electrónico válido para tu factura.';
   }
   return null;
 }
@@ -1419,17 +1466,16 @@ Future<void> showNuveiCheckoutSheet(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Nuvei • Paymentez Checkout',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    const Text(
+                      'Nuvei • Paymentez',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -1437,7 +1483,7 @@ Future<void> showNuveiCheckoutSheet(
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        isStaging ? 'NUVEI STAGING' : 'SECURE PAY',
+                        isStaging ? 'NUVEI PRUEBAS' : 'PAGO SEGURO',
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
@@ -1479,14 +1525,14 @@ Future<void> showNuveiCheckoutSheet(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Billing Information (Ecuador SRI)',
+                        'Datos de Facturación (SRI Ecuador)',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
                         initialValue: idType,
                         decoration: const InputDecoration(
-                          labelText: 'ID Type',
+                          labelText: 'Tipo de Identificación',
                           isDense: true,
                         ),
                         items: const [
@@ -1518,7 +1564,7 @@ Future<void> showNuveiCheckoutSheet(
                             ? TextInputType.number
                             : TextInputType.text,
                         decoration: const InputDecoration(
-                          labelText: 'ID Number (Cédula / RUC / Passport)',
+                          labelText: 'Número de Identificación (Cédula / RUC / Pasaporte)',
                           isDense: true,
                         ),
                       ),
@@ -1527,7 +1573,7 @@ Future<void> showNuveiCheckoutSheet(
                         controller: legalNameCtrl,
                         enabled: idType != '07',
                         decoration: const InputDecoration(
-                          labelText: 'Full Name / Razón Social',
+                          labelText: 'Nombre Completo / Razón Social',
                           isDense: true,
                         ),
                       ),
@@ -1536,34 +1582,26 @@ Future<void> showNuveiCheckoutSheet(
                         controller: billingEmailCtrl,
                         keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
-                          labelText: 'Billing Email *',
+                          labelText: 'Correo de Facturación *',
                           isDense: true,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: billingAddressCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Address (optional)',
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: billingPhoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Phone (optional)',
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
+                      TextField(
+                        controller: billingAddressCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Dirección (opcional)',
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: billingPhoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Teléfono (opcional)',
+                          isDense: true,
+                        ),
                       ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -1572,7 +1610,7 @@ Future<void> showNuveiCheckoutSheet(
                         value: saveBilling,
                         onChanged: (v) => setSheetState(() => saveBilling = v ?? true),
                         title: const Text(
-                          'Store billing information for future purchases?',
+                          '¿Guardar datos de facturación para próximas compras?',
                           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.primary),
                         ),
                       ),
@@ -1584,7 +1622,7 @@ Future<void> showNuveiCheckoutSheet(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Payment Card (Tokenized)',
+                      'Tarjeta de Pago (Tokenizada)',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
                     ),
                     TextButton.icon(
@@ -1602,7 +1640,7 @@ Future<void> showNuveiCheckoutSheet(
                               }
                             },
                       icon: const Icon(Icons.add_card_rounded, size: 16),
-                      label: const Text('+ Add Card', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                      label: const Text('+ Agregar tarjeta', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
@@ -1615,7 +1653,7 @@ Future<void> showNuveiCheckoutSheet(
                       border: Border.all(color: AppColors.border),
                     ),
                     child: const Text(
-                      'Tap "+ Add Card" to tokenize a Visa, MasterCard, Amex, Diners, Discover, or Alia card via Nuvei.',
+                      'Toca "+ Agregar tarjeta" para registrar tu Visa, MasterCard, Amex, Diners, Discover o Alia de forma segura con Nuvei.',
                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   )
@@ -1623,7 +1661,7 @@ Future<void> showNuveiCheckoutSheet(
                   ...cards.map((c) {
                     final cid = int.tryParse('${c['id']}') ?? 0;
                     final isSel = cid == selectedCardId;
-                    final brand = (c['brand'] ?? 'CARD').toString().toUpperCase();
+                    final brand = (c['brand'] ?? 'TARJETA').toString().toUpperCase();
                     final last4 = (c['last4'] ?? '****').toString();
                     final exp = '${(c['expiry_month'] ?? '').toString().padLeft(2, '0')}/${c['expiry_year'] ?? ''}';
                     return Padding(
@@ -1648,7 +1686,7 @@ Future<void> showNuveiCheckoutSheet(
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  '$brand •••• $last4  (Exp $exp)',
+                                  '$brand •••• $last4  (Vence $exp)',
                                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
                                 ),
                               ),
@@ -1728,7 +1766,7 @@ Future<void> showNuveiCheckoutSheet(
                         },
                   child: processing
                       ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text('Pay \$${total.toStringAsFixed(2)} USD with Saved Card'),
+                      : Text('Pagar \$${total.toStringAsFixed(2)} USD con Tarjeta'),
                 ),
                 const SizedBox(height: 8),
                 if (pendingDevRef == null)
@@ -1767,7 +1805,7 @@ Future<void> showNuveiCheckoutSheet(
                             }
                           },
                     icon: const Icon(Icons.open_in_browser_rounded, size: 17),
-                    label: const Text('Pay via Nuvei Checkout Link (3DS)'),
+                    label: const Text('Pagar con Link de Checkout Nuvei (3DS)'),
                   )
                 else ...[
                   Container(
@@ -1780,7 +1818,7 @@ Future<void> showNuveiCheckoutSheet(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Nuvei Checkout opened (Ref: $pendingDevRef)',
+                          'Checkout Nuvei abierto (Ref: $pendingDevRef)',
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
                         ),
                         const SizedBox(height: 6),
@@ -1793,7 +1831,7 @@ Future<void> showNuveiCheckoutSheet(
                                     launchUrl(Uri.parse(linkUrl!), mode: LaunchMode.externalApplication);
                                   }
                                 },
-                                child: const Text('Re-open Link', style: TextStyle(fontSize: 12)),
+                                child: const Text('Reabrir enlace', style: TextStyle(fontSize: 12)),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -1808,11 +1846,11 @@ Future<void> showNuveiCheckoutSheet(
                                     onSuccess();
                                   } else {
                                     setSheetState(() {
-                                      errorMsg = 'Payment status: ${st['status']}. Complete checkout in Nuvei first.';
+                                      errorMsg = 'Estado del pago: ${st['status']}. Completa el checkout en Nuvei primero.';
                                     });
                                   }
                                 },
-                                child: const Text('Verify Status', style: TextStyle(fontSize: 12)),
+                                child: const Text('Verificar pago', style: TextStyle(fontSize: 12)),
                               ),
                             ),
                           ],

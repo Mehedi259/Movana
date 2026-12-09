@@ -34,13 +34,15 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app needs access to location when open to show studios near you.</string>
+	<string>Movana necesita acceder a tu ubicación mientras usas la app para mostrarte estudios, clases y horarios disponibles cerca de ti.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Movana utiliza tu ubicación para mostrarte estudios cercanos disponibles y mejorar la búsqueda en el mapa.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>This app needs access to location when in the background to show studios near you.</string>
+	<string>Movana utiliza tu ubicación para mostrarte estudios y experiencias cercanas en tu ciudad.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>This app needs access to your photo library to update your profile photo or attach support screenshots.</string>
+	<string>Movana necesita acceso a tu galería de fotos para actualizar tu foto de perfil o adjuntar capturas en soporte.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app needs access to your camera to take a profile photo or support screenshot.</string>
+	<string>Movana necesita acceso a tu cámara para tomar tu foto de perfil o adjuntar imágenes en soporte.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

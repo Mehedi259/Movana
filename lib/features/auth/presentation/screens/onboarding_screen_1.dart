@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 
 class OnboardingScreen1 extends StatelessWidget {
@@ -101,7 +100,7 @@ class OnboardingScreen1 extends StatelessWidget {
               
               // Title
               const Text(
-                'Discover Fitness Near You',
+                'Descubre bienestar cerca de ti',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -116,7 +115,7 @@ class OnboardingScreen1 extends StatelessWidget {
               
               // Description
               const Text(
-                'Discover a wide range of workouts near you — from calming yoga sessions to high-energy training — all tailored to your schedule, mood, and fitness goals.',
+                'Explora una gran variedad de experiencias cerca de ti — desde sesiones relajantes de yoga hasta entrenamientos de alta intensidad — adaptadas a tu horario y ritmo.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -153,7 +152,7 @@ class OnboardingScreen1 extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Next',
+                            'Siguiente',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,

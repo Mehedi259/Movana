@@ -16,13 +16,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final TextEditingController _reviewController = TextEditingController();
 
   final List<String> _tags = [
-    'Great instructor',
-    'Good atmosphere',
-    'Clean studio',
-    'Good value',
-    'Relaxing',
-    'Well organized',
-    'Challenging',
+    'Excelente instructor',
+    'Buen ambiente',
+    'Estudio limpio',
+    'Buena relación precio-calidad',
+    'Relajante',
+    'Muy bien organizado',
+    'Desafiante',
   ];
 
   @override
@@ -36,7 +36,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (classId == null || classId <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Missing class reference for this review.'),
+          content: Text('Falta la referencia de la experiencia para enviar tu reseña.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -53,13 +53,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
       await BookingService.submitReview(
         classId: classId,
         rating: _rating,
-        comment: fullComment.isEmpty ? 'Rated $_rating stars' : fullComment,
+        comment: fullComment.isEmpty ? 'Calificación de $_rating estrellas' : fullComment,
       );
       if (mounted) {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Review submitted successfully!'),
+            content: Text('¡Reseña enviada con éxito!'),
             backgroundColor: Colors.green,
           ),
         );
@@ -82,8 +82,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
     int? classId;
-    String className = 'Fitness Class';
-    String studioName = 'Movana Studio';
+    String className = 'Experiencia de bienestar';
+    String studioName = 'Estudio Movana';
     String instructor = 'Instructor';
     String date = '';
 
@@ -98,7 +98,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Review'),
+        title: const Text('Reseña'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -169,7 +169,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ),
             const SizedBox(height: 32),
             const Text(
-              'How was the class?',
+              '¿Qué tal estuvo la experiencia?',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -195,7 +195,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ),
             const SizedBox(height: 32),
             const Text(
-              'What did you enjoy? (optional)',
+              '¿Qué fue lo que más te gustó? (opcional)',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 12),
@@ -242,7 +242,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               maxLines: 5,
               maxLength: 300,
               decoration: InputDecoration(
-                hintText: 'Write your review (optional)',
+                hintText: 'Escribe tu reseña (opcional)',
                 hintStyle: TextStyle(color: Colors.grey[400]),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -285,7 +285,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         ),
                       )
                     : const Text(
-                        'Submit Review',
+                        'Enviar reseña',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,

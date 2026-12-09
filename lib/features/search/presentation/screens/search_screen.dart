@@ -2,10 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
@@ -48,29 +48,24 @@ class _SearchScreenState extends State<SearchScreen> {
   final Set<String> _selectedAmenities = {};
 
   int _activeStudioCarouselIndex = 0;
+  bool _showMapCarousel = true;
   LatLng? _areaSearchCenter;
 
-  static const List<String> _defaultCategories = [
-    'All',
-    'Pilates',
-    'Yoga',
-    'Fisioterapia',
-    'HIIT',
-    'Spinning',
-    'Boxeo',
-    'Spa & Recuperación',
-    'CrossFit',
+  static const List<Map<String, String>> _amenityOptions = [
+    {'key': 'Lockers', 'label': 'Casilleros (Lockers)', 'alt': 'casillero'},
+    {'key': 'Showers', 'label': 'Duchas', 'alt': 'ducha'},
+    {'key': 'Parking', 'label': 'Estacionamiento', 'alt': 'parque'},
+    {'key': 'Towel Service', 'label': 'Toallas incluidas', 'alt': 'toalla'},
+    {'key': 'Changing Room', 'label': 'Vestidores', 'alt': 'vestidor'},
+    {'key': 'Mats Provided', 'label': 'Mats incluidos', 'alt': 'mat'},
   ];
-  List<String> _categories = List<String>.from(_defaultCategories);
 
-  static const List<String> _amenityOptions = [
-    'Lockers',
-    'Showers',
-    'Parking',
-    'Towel Service',
-    'Changing Room',
-    'Mats Provided',
-  ];
+  static const Map<String, String> _sortLabels = {
+    'Recommended': 'Recomendados',
+    'Time': 'Horario',
+    'Distance': 'Distancia',
+    'Rating': 'Calificación',
+  };
 
   @override
   void initState() {
@@ -81,6 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     if (args['openMap'] == true) {
       _mapMode = true;
+      _showMapCarousel = true;
     }
     _initSearch();
   }
@@ -94,6 +90,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _initSearch() async {
+    await HomeService.getCities().catchError((_) => ecuadorCities);
     final locPrefs = await SharedPrefsHelper.getLocationPrefs();
     final argCity = widget.initialArgs?['city']?.toString();
     _selectedCity = matchEcuadorCity(argCity ?? locPrefs['city']?.toString());
@@ -185,12 +182,20 @@ class _SearchScreenState extends State<SearchScreen> {
     return h + (m / 60.0);
   }
 
-  String _formatTime(dynamic rawTime) {
-    final s = (rawTime ?? '').toString();
-    final parts = s.split(':');
-    if (parts.length < 2) return s.isEmpty ? 'Flexible' : s;
-    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
-  }
+  String _formatTime(dynamic rawTime) => MovanaDates.formatTime24(rawTime);
+
+  static const List<String> _defaultCategories = [
+    'All',
+    'Pilates',
+    'Yoga',
+    'Fisioterapia',
+    'HIIT',
+    'Spinning',
+    'Boxeo',
+    'Spa & Recuperación',
+    'CrossFit',
+  ];
+  List<String> _categories = List<String>.from(_defaultCategories);
 
   bool _classMatchesSelectedDay(Map<String, dynamic> cls) {
     final recurrence = (cls['recurrence'] ?? '').toString().toLowerCase();
@@ -257,9 +262,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
       if (_selectedAmenities.isNotEmpty) {
         final rawAm = (c['amenities'] as List? ?? []).map((e) => e.toString().toLowerCase()).toList();
-        final matchesAll = _selectedAmenities.every(
-          (req) => rawAm.any((a) => a.contains(req.toLowerCase())),
-        );
+        final matchesAll = _selectedAmenities.every((req) {
+          final opt = _amenityOptions.firstWhere(
+            (o) => o['key'] == req,
+            orElse: () => {'key': req, 'alt': req},
+          );
+          final k = opt['key']!.toLowerCase();
+          final alt = (opt['alt'] ?? k).toLowerCase();
+          return rawAm.any((a) => a.contains(k) || a.contains(alt));
+        });
         if (!matchesAll) continue;
       }
 
@@ -406,7 +417,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           const Expanded(
                             child: Text(
-                              'Filters',
+                              'Filtros',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                             ),
@@ -422,7 +433,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 amenities.clear();
                               });
                             },
-                            child: const Text('Clear all'),
+                            child: const Text('Limpiar'),
                           ),
                         ],
                       ),
@@ -446,12 +457,12 @@ class _SearchScreenState extends State<SearchScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Saved Places only',
+                                        'Solo Favoritos',
                                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
                                       ),
                                       SizedBox(height: 2),
                                       Text(
-                                        'Show partners you favorited',
+                                        'Mostrar estudios que guardaste',
                                         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                       ),
                                     ],
@@ -470,12 +481,12 @@ class _SearchScreenState extends State<SearchScreen> {
                             builder: (_) {
                               final timeIsAny = timeR.start <= 4 && timeR.end >= 23;
                               final timeLabel = timeIsAny
-                                  ? 'Any'
+                                  ? 'Cualquiera'
                                   : '${timeR.start.round().toString().padLeft(2, '0')}:00 – ${timeR.end.round().toString().padLeft(2, '0')}:00';
                               return Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('Start time', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                                  const Text('Hora de inicio', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                                   Text(
                                     timeLabel,
                                     style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
@@ -497,11 +508,11 @@ class _SearchScreenState extends State<SearchScreen> {
                             builder: (_) {
                               final credIsAny = credR.start <= 0 && credR.end >= 20;
                               final maxLbl = credR.end >= 20 ? '20+ cr' : '${credR.end.round()} cr';
-                              final credLabel = credIsAny ? 'Any' : '${credR.start.round()} – $maxLbl';
+                              final credLabel = credIsAny ? 'Cualquiera' : '${credR.start.round()} – $maxLbl';
                               return Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('Credits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                                  const Text('Créditos', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                                   Text(
                                     credLabel,
                                     style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.forestMid),
@@ -519,7 +530,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             onChanged: (v) => setSheet(() => credR = v),
                           ),
                           const Divider(height: 24),
-                          const Text('Distance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const Text('Distancia', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
@@ -539,14 +550,14 @@ class _SearchScreenState extends State<SearchScreen> {
                             }).toList(),
                           ),
                           const Divider(height: 24),
-                          const Text('Spots available', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const Text('Cupos disponibles', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             children: [1, 2, 3].map((s) {
                               final selected = minSpots == s;
                               return ChoiceChip(
-                                label: Text(s == 1 ? 'Just me (1+)' : '$s+ spots'),
+                                label: Text(s == 1 ? 'Solo yo (1+)' : '$s+ cupos'),
                                 selected: selected,
                                 selectedColor: AppColors.primary,
                                 labelStyle: TextStyle(
@@ -558,22 +569,24 @@ class _SearchScreenState extends State<SearchScreen> {
                             }).toList(),
                           ),
                           const Divider(height: 24),
-                          const Text('Amenities', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
+                          const Text('Comodidades', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.primary)),
                           const SizedBox(height: 8),
                           ..._amenityOptions.map((am) {
-                            final checked = amenities.contains(am);
+                            final key = am['key']!;
+                            final label = am['label']!;
+                            final checked = amenities.contains(key);
                             return CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               dense: true,
                               value: checked,
                               activeColor: AppColors.primary,
-                              title: Text(am, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                              title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
                               onChanged: (v) {
                                 setSheet(() {
                                   if (v == true) {
-                                    amenities.add(am);
+                                    amenities.add(key);
                                   } else {
-                                    amenities.remove(am);
+                                    amenities.remove(key);
                                   }
                                 });
                               },
@@ -604,7 +617,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             });
                             Navigator.pop(ctx);
                           },
-                          child: Text('Apply Filters ($currentCount partners shown)'),
+                          child: Text('Aplicar filtros ($currentCount estudios)'),
                         ),
                       ),
                     ),
@@ -635,13 +648,13 @@ class _SearchScreenState extends State<SearchScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Sort by', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              const Text('Ordenar por', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
               const SizedBox(height: 10),
               ...options.map((opt) {
                 final selected = _sortBy == opt;
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(opt, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: AppColors.primary)),
+                  title: Text(_sortLabels[opt] ?? opt, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: AppColors.primary)),
                   trailing: Icon(
                     selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
                     color: selected ? AppColors.primary : AppColors.textMuted,
@@ -691,7 +704,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                   children: [
                                     Text(_error!, textAlign: TextAlign.center),
                                     const SizedBox(height: 12),
-                                    ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
+                                    ElevatedButton(onPressed: _loadData, child: const Text('Reintentar')),
                                   ],
                                 ),
                               ),
@@ -704,38 +717,76 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             if (!_isLoading)
               Positioned(
-                bottom: 102,
+                bottom: 92,
                 left: 0,
                 right: 0,
-                child: Center(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _mapMode = !_mapMode),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_mapMode && !_showMapCarousel && groups.any((g) => g.studio['latitude'] != null && g.studio['longitude'] != null)) ...[
+                      GestureDetector(
+                        onTap: () => setState(() => _showMapCarousel = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                        ],
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.layers_outlined, color: AppColors.primary, size: 17),
+                              SizedBox(width: 6),
+                              Text(
+                                'Ver tarjetas',
+                                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_mapMode ? Icons.view_list_rounded : Icons.map_rounded, color: Colors.white, size: 18),
-                          const SizedBox(width: 7),
-                          Text(
-                            _mapMode ? 'List' : 'Map',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
-                          ),
-                        ],
+                      const SizedBox(width: 10),
+                    ],
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        _mapMode = !_mapMode;
+                        if (_mapMode) _showMapCarousel = true;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.28),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_mapMode ? Icons.view_list_rounded : Icons.map_rounded, color: Colors.white, size: 18),
+                            const SizedBox(width: 7),
+                            Text(
+                              _mapMode ? 'Lista' : 'Mapa',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
           ],
@@ -786,7 +837,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         focusedBorder: InputBorder.none,
                         filled: false,
                         contentPadding: EdgeInsets.zero,
-                        hintText: 'Search studios or classes...',
+                        hintText: 'Buscar estudios o clases...',
                         hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                       ),
                     ),
@@ -886,7 +937,7 @@ class _SearchScreenState extends State<SearchScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           _pillControl(
-            label: 'Sort: $_sortBy',
+            label: 'Orden: ${_sortLabels[_sortBy] ?? _sortBy}',
             icon: Icons.swap_vert_rounded,
             active: _sortBy != 'Recommended',
             onTap: _openSortSheet,
@@ -909,6 +960,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(width: 8),
           ..._categories.map((cat) {
             final selected = _selectedCategory.toLowerCase() == cat.toLowerCase();
+            final displayCat = cat == 'All' ? 'Todas' : cat;
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
@@ -921,7 +973,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     border: Border.all(color: selected ? AppColors.primary : AppColors.border),
                   ),
                   child: Text(
-                    cat,
+                    displayCat,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -981,8 +1033,8 @@ class _SearchScreenState extends State<SearchScreen> {
           final dt = now.add(Duration(days: index));
           final isSelected = _selectedDayOffset == index;
           final isPreview = index >= 7;
-          final dayName = index == 0 ? 'TODAY' : DateFormat('EEE').format(dt).toUpperCase();
-          final dayNum = DateFormat('d').format(dt);
+          final dayName = MovanaDates.shortStripDayName(dt, index);
+          final dayNum = '${dt.day}';
 
           return GestureDetector(
             onTap: () => setState(() => _selectedDayOffset = index),
@@ -1056,7 +1108,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildPreviewWindowBanner() {
     final dt = DateTime.now().add(Duration(days: _selectedDayOffset));
-    final label = DateFormat('EEE, MMM d').format(dt);
+    final label = MovanaDates.formatShortEs(dt, includeTodayTomorrow: false);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -1071,7 +1123,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '14-Day Visibility ($label): Schedules are visible 14 days ahead. Instant booking opens 7 days prior.',
+              'Vista de 14 días ($label): puedes ver los horarios con anticipación; la reserva abre 7 días antes.',
               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.primary),
             ),
           ),
@@ -1088,13 +1140,13 @@ class _SearchScreenState extends State<SearchScreen> {
           const Icon(Icons.search_off_rounded, size: 52, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
-            'No partners matched in ${_selectedCity.name}',
+            'Sin resultados en ${_selectedCity.name}',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Try widening your time, credits, or category filters to see all available experiences.',
+            'Prueba ampliando el horario, los créditos o cambia de categoría para ver todas las experiencias.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
@@ -1112,7 +1164,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 _selectedAmenities.clear();
               });
             },
-            child: const Text('Reset Filters'),
+            child: const Text('Restablecer filtros'),
           ),
         ],
       );
@@ -1138,9 +1190,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final reviews = int.tryParse('${studio['review_count'] ?? 0}') ?? 0;
     final dist = double.tryParse('${studio['distance'] ?? ''}');
     final isFav = studio['is_favorite'] == true;
-    final selectedDateLabel = _selectedDayOffset == 0
-        ? 'Today'
-        : DateFormat('EEE, MMM d').format(DateTime.now().add(Duration(days: _selectedDayOffset)));
+    final targetDate = DateTime.now().add(Duration(days: _selectedDayOffset));
+    final selectedDateLabel = MovanaDates.formatShortEs(targetDate);
+    final isActiveSub = _creditStatus['is_active'] == true;
 
     return Container(
       decoration: BoxDecoration(
@@ -1222,7 +1274,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              studio['name']?.toString() ?? 'Partner Studio',
+                              studio['name']?.toString() ?? 'Estudio Aliado',
                               style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                             ),
                           ),
@@ -1235,7 +1287,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           const Icon(Icons.star_rounded, size: 15, color: AppColors.accentGold),
                           const SizedBox(width: 3),
                           Text(
-                            rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'New',
+                            rating > 0 ? '${rating.toStringAsFixed(1)} ($reviews)' : 'Nuevo',
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
                           ),
                           if (dist != null)
@@ -1273,7 +1325,16 @@ class _SearchScreenState extends State<SearchScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.classDetails, arguments: cls['id']),
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        AppRoutes.classDetails,
+                        arguments: {
+                          'classId': cls['id'],
+                          'selectedDate': _selectedDayOffset == 0
+                              ? MovanaDates.resolveEffectiveDate(cls)
+                              : targetDate,
+                        },
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -1281,14 +1342,14 @@ class _SearchScreenState extends State<SearchScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  cls['name']?.toString() ?? 'Experience',
+                                  cls['name']?.toString() ?? 'Experiencia',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${cls['instructor_name'] ?? 'Specialist'} • $duration min • $spots spots left',
+                                  '${cls['instructor_name'] ?? 'Especialista'} • $duration min • $spots cupos disp.',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
@@ -1298,22 +1359,33 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           const SizedBox(width: 8),
                           GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: isPreviewDay
                                 ? () {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Preview only — booking opens 7 days before experience.')),
+                                      const SnackBar(content: Text('Vista previa: reservas disponibles 7 días antes.')),
                                     );
                                   }
                                 : () => showInstantBookConfirmSheet(
                                       context,
                                       cls: cls,
-                                      studioName: studio['name']?.toString() ?? 'Partner',
+                                      studioName: studio['name']?.toString() ?? 'Estudio Aliado',
                                       studioAddress: studio['full_address']?.toString() ?? _selectedCity.fullLabel,
                                       totalCredits: _totalCredits(),
+                                      isActiveSubscription: isActiveSub,
                                       dateLabel: selectedDateLabel,
                                       timeStr: timeStr,
                                       onBooked: _loadData,
-                                      onNeedCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                                      onSubscribeFirst: () => showUpgradePlanSheet(
+                                        context,
+                                        creditStatus: _creditStatus,
+                                        onSuccess: _loadData,
+                                      ),
+                                      onNeedCredits: () => showAddCreditsSheet(
+                                        context,
+                                        isActiveSubscription: isActiveSub,
+                                        onSuccess: _loadData,
+                                      ),
                                     ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -1354,7 +1426,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: TextButton.icon(
                 onPressed: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
                 icon: const Icon(Icons.calendar_today_rounded, size: 15),
-                label: const Text('Show full partner schedule'),
+                label: const Text('Ver horario completo del estudio'),
               ),
             ),
         ],
@@ -1377,212 +1449,245 @@ class _SearchScreenState extends State<SearchScreen> {
         : LatLng(_selectedCity.lat, _selectedCity.lng);
 
     return ClipRect(
-      child: Stack(
-        children: [
-          FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: initialCenter,
-            initialZoom: 12.6,
-            onPositionChanged: (pos, hasGesture) {
-              if (hasGesture) {
-                _areaSearchCenter = pos.center;
-              }
-            },
-          ),
+      child: SizedBox.expand(
+        child: Stack(
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'ec.movana.app',
-            ),
-            MarkerLayer(
-              markers: List.generate(pinGroups.length, (idx) {
-                final studio = pinGroups[idx].studio;
-                final lat = double.parse('${studio['latitude']}');
-                final lng = double.parse('${studio['longitude']}');
-                final selected = _activeStudioCarouselIndex == idx;
-
-                return Marker(
-                  point: LatLng(lat, lng),
-                  width: selected ? 52 : 42,
-                  height: selected ? 52 : 42,
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() => _activeStudioCarouselIndex = idx);
-                      if (_carouselController.hasClients) {
-                        _carouselController.animateToPage(
-                          idx,
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOut,
-                        );
-                      }
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: selected ? AppColors.accentGold : AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.22),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${studio['start_credit'] ?? 2}c',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ],
-        ),
-        Positioned(
-          top: 12,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: GestureDetector(
-              onTap: _loadData,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 10, offset: const Offset(0, 3)),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.refresh_rounded, color: Colors.white, size: 15),
-                    SizedBox(width: 6),
-                    Text(
-                      'Search this area',
-                      style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
+            FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: initialCenter,
+                initialZoom: 12.6,
+                onPositionChanged: (pos, hasGesture) {
+                  if (hasGesture) {
+                    _areaSearchCenter = pos.center;
+                  }
+                },
+                onTap: (_, _) {
+                  if (_showMapCarousel) {
+                    setState(() => _showMapCarousel = false);
+                  }
+                },
               ),
-            ),
-          ),
-        ),
-        if (pinGroups.isNotEmpty)
-          Positioned(
-            bottom: 156,
-            left: 0,
-            right: 0,
-            height: 152,
-            child: PageView.builder(
-              controller: _carouselController,
-              itemCount: pinGroups.length,
-              onPageChanged: (idx) {
-                setState(() => _activeStudioCarouselIndex = idx);
-                final st = pinGroups[idx].studio;
-                final lat = double.tryParse('${st['latitude']}');
-                final lng = double.tryParse('${st['longitude']}');
-                if (lat != null && lng != null) {
-                  _mapController.move(LatLng(lat, lng), 13.5);
-                }
-              },
-              itemBuilder: (context, idx) {
-                final group = pinGroups[idx];
-                final st = group.studio;
-                final cover = ApiConstants.resolveMediaUrl(st['cover_photo']?.toString());
-                final rating = double.tryParse('${st['average_rating'] ?? 0}') ?? 0.0;
-                final dist = double.tryParse('${st['distance'] ?? ''}');
-                final studioId = int.tryParse('${st['id'] ?? 0}') ?? 0;
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'ec.movana.app',
+                ),
+                MarkerLayer(
+                  markers: List.generate(pinGroups.length, (idx) {
+                    final studio = pinGroups[idx].studio;
+                    final lat = double.parse('${studio['latitude']}');
+                    final lng = double.parse('${studio['longitude']}');
+                    final selected = _showMapCarousel && _activeStudioCarouselIndex == idx;
 
-                return GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.14),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: SizedBox(
-                            width: 102,
-                            height: double.infinity,
-                            child: cover.isNotEmpty
-                                ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder())
-                                : _placeholder(),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                st['name']?.toString() ?? 'Partner',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                st['full_address']?.toString() ?? _selectedCity.fullLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  const Icon(Icons.star_rounded, size: 14, color: AppColors.accentGold),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    rating > 0 ? rating.toStringAsFixed(1) : 'New',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
-                                  ),
-                                  if (dist != null)
-                                    Text(' • ${dist.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-                                ],
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.forestSoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  'Show schedule (${group.classes.length}) ›',
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
-                                ),
+                    return Marker(
+                      point: LatLng(lat, lng),
+                      width: selected ? 52 : 42,
+                      height: selected ? 52 : 42,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _activeStudioCarouselIndex = idx;
+                            _showMapCarousel = true;
+                          });
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (_carouselController.hasClients) {
+                              _carouselController.animateToPage(
+                                idx,
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOut,
+                              );
+                            }
+                          });
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: selected ? AppColors.accentGold : AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                           ),
+                          child: Center(
+                            child: Text(
+                              '${studio['start_credit'] ?? 2}c',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+            Positioned(
+              top: 12,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: _loadData,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 10, offset: const Offset(0, 3)),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.refresh_rounded, color: Colors.white, size: 15),
+                        SizedBox(width: 6),
+                        Text(
+                          'Buscar en esta zona',
+                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
                   ),
-                );
-                },
+                ),
               ),
             ),
-        ],
+            if (pinGroups.isNotEmpty && _showMapCarousel)
+              Positioned(
+                bottom: 146,
+                left: 0,
+                right: 0,
+                height: 136,
+                child: PageView.builder(
+                  controller: _carouselController,
+                  itemCount: pinGroups.length,
+                  onPageChanged: (idx) {
+                    setState(() => _activeStudioCarouselIndex = idx);
+                    final st = pinGroups[idx].studio;
+                    final lat = double.tryParse('${st['latitude']}');
+                    final lng = double.tryParse('${st['longitude']}');
+                    if (lat != null && lng != null) {
+                      _mapController.move(LatLng(lat, lng), 13.5);
+                    }
+                  },
+                  itemBuilder: (context, idx) {
+                    final group = pinGroups[idx];
+                    final st = group.studio;
+                    final cover = ApiConstants.resolveMediaUrl(st['cover_photo']?.toString());
+                    final rating = double.tryParse('${st['average_rating'] ?? 0}') ?? 0.0;
+                    final dist = double.tryParse('${st['distance'] ?? ''}');
+                    final studioId = int.tryParse('${st['id'] ?? 0}') ?? 0;
+
+                    return GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.14),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: SizedBox(
+                                width: 92,
+                                height: double.infinity,
+                                child: cover.isNotEmpty
+                                    ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder())
+                                    : _placeholder(),
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          st['name']?.toString() ?? 'Estudio Aliado',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => setState(() => _showMapCarousel = false),
+                                        child: Container(
+                                          width: 24,
+                                          height: 24,
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.creamDark,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.close_rounded, size: 15, color: AppColors.primary),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    st['full_address']?.toString() ?? _selectedCity.fullLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.star_rounded, size: 14, color: AppColors.accentGold),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo',
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                      ),
+                                      if (dist != null)
+                                        Text(' • ${dist.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                                    ],
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.forestSoft,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      'Ver horarios (${group.classes.length}) ›',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

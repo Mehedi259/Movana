@@ -52,7 +52,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'Add Card • Nuvei Ecuador',
+                            'Agregar tarjeta • Nuvei',
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
                           Container(
@@ -62,7 +62,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              isStaging ? 'STAGING' : 'PCI SECURE',
+                              isStaging ? 'PRUEBAS' : 'SEGURO PCI',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
@@ -74,7 +74,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Card details are tokenized securely with Nuvei/Paymentez. Movana never stores your raw PAN or CVV.',
+                        'Los datos de tu tarjeta se tokenizan de forma segura con Nuvei/Paymentez. Movana nunca almacena tu número completo ni CVV.',
                         style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
                       ),
                       if (isStaging) ...[
@@ -83,14 +83,14 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            _testChip('Test Success (4111)', () {
+                            _testChip('Tarjeta prueba OK (4111)', () {
                               numberCtrl.text = '4111111111111111';
                               holderCtrl.text = 'Marco Vinueza';
                               expCtrl.text = '11/27';
                               cvcCtrl.text = '634';
                               setSheetState(() => errorMsg = null);
                             }),
-                            _testChip('Test Decline (4242)', () {
+                            _testChip('Tarjeta rechazada (4242)', () {
                               numberCtrl.text = '4242424242424242';
                               holderCtrl.text = 'Marco Vinueza';
                               expCtrl.text = '11/27';
@@ -105,7 +105,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         controller: numberCtrl,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Card Number',
+                          labelText: 'Número de tarjeta',
                           hintText: '4111 1111 1111 1111',
                           prefixIcon: Icon(Icons.credit_card_rounded, color: AppColors.primary),
                         ),
@@ -115,7 +115,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         controller: holderCtrl,
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
-                          labelText: 'Cardholder Name',
+                          labelText: 'Nombre del titular',
                           hintText: 'Nombre completo en la tarjeta',
                           prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                         ),
@@ -128,7 +128,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                               controller: expCtrl,
                               keyboardType: TextInputType.datetime,
                               decoration: const InputDecoration(
-                                labelText: 'Expiry (MM/YY)',
+                                labelText: 'Vencimiento (MM/AA)',
                                 hintText: '11/27',
                               ),
                             ),
@@ -152,7 +152,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         value: isDefault,
                         activeColor: AppColors.primary,
                         title: const Text(
-                          'Set as default payment method',
+                          'Definir como método de pago predeterminado',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary),
                         ),
                         onChanged: (v) => setSheetState(() => isDefault = v ?? true),
@@ -178,13 +178,13 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                                 final expParts = expCtrl.text.trim().split('/');
                                 final cvc = cvcCtrl.text.trim();
                                 if (rawNum.length < 13 || holder.isEmpty || expParts.length != 2 || cvc.length < 3) {
-                                  setSheetState(() => errorMsg = 'Please enter valid card number, holder, MM/YY, and CVV.');
+                                  setSheetState(() => errorMsg = 'Ingresa un número de tarjeta, titular, MM/AA y CVV válidos.');
                                   return;
                                 }
                                 final expM = int.tryParse(expParts[0]) ?? 0;
                                 final expY = int.tryParse(expParts[1]) ?? 0;
                                 if (expM < 1 || expM > 12 || expY <= 0) {
-                                  setSheetState(() => errorMsg = 'Invalid expiry date (use MM/YY).');
+                                  setSheetState(() => errorMsg = 'Fecha de vencimiento inválida (usa MM/AA).');
                                   return;
                                 }
 
@@ -211,7 +211,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                               },
                         child: submitting
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Text('Tokenize & Save Card'),
+                            : const Text('Guardar tarjeta de forma segura'),
                       ),
                     ],
                   ),
@@ -282,7 +282,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       await _loadCards();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Card removed from Nuvei wallet.')),
+          const SnackBar(content: Text('Tarjeta eliminada de tu billetera Nuvei.')),
         );
       }
     } catch (e) {
@@ -299,7 +299,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Saved Cards • Nuvei'),
+        title: const Text('Tarjetas guardadas • Nuvei'),
         centerTitle: true,
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -312,7 +312,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
           }
         },
         icon: const Icon(Icons.add_card_rounded),
-        label: const Text('Add Card'),
+        label: const Text('Agregar tarjeta'),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
@@ -336,12 +336,12 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                               const Icon(Icons.credit_card_off_rounded, size: 46, color: AppColors.primary),
                               const SizedBox(height: 12),
                               const Text(
-                                'No saved cards yet',
+                                'Aún no tienes tarjetas guardadas',
                                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                               ),
                               const SizedBox(height: 6),
                               const Text(
-                                'Add a Visa, MasterCard, American Express, Diners, Discover, or Alia card secured via Nuvei Ecuador.',
+                                'Agrega una tarjeta Visa, MasterCard, American Express, Diners, Discover o Alia protegida mediante Nuvei Ecuador.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
                               ),
@@ -351,7 +351,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                                   final added = await showNuveiAddCardSheet(context);
                                   if (added != null) await _loadCards();
                                 },
-                                child: const Text('+ Add Card via Nuvei'),
+                                child: const Text('+ Agregar tarjeta con Nuvei'),
                               ),
                             ],
                           ),
@@ -404,7 +404,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                                     ),
                                     Text(
-                                      'Expires $expM/$expY${isDef ? '  •  Default' : ''}',
+                                      'Vence $expM/$expY${isDef ? '  •  Predeterminada' : ''}',
                                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                     ),
                                   ],

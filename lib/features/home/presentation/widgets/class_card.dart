@@ -68,7 +68,7 @@ class ClassCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'with $instructor',
+                      'con $instructor',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 8),
@@ -92,7 +92,7 @@ class ClassCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '$availableSpots spots left',
+                          '$availableSpots cupos disponibles',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

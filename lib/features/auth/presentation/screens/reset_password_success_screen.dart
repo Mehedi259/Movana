@@ -49,7 +49,7 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
               const SizedBox(height: 40),
               // Success Title
               Text(
-                'Success!',
+                '¡Listo!',
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
@@ -58,7 +58,7 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
               const SizedBox(height: 16),
               // Success Message
               Text(
-                'You password has been changed. Please\nlog in again with a new password.',
+                'Tu contraseña se actualizó con éxito.\nVuelve a iniciar sesión con tu nueva contraseña.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -67,7 +67,7 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
               const SizedBox(height: 60),
               // Back to Sign In Button
               CustomButton(
-                text: 'Back to Sign in',
+                text: 'Volver a iniciar sesión',
                 onPressed: () {
                   Navigator.pushNamedAndRemoveUntil(
                     context,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
 
 class BookingConfirmationScreen extends StatefulWidget {
   final Map<String, dynamic>? bookingData;
@@ -13,21 +15,22 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   @override
   Widget build(BuildContext context) {
     final data = widget.bookingData ?? {};
-    final studioClass = data['studio_class'] ?? {};
+    final studioClass = data['studio_class'] is Map
+        ? Map<String, dynamic>.from(data['studio_class'] as Map)
+        : <String, dynamic>{};
     final studio = data['studio'] ?? {};
-    
-    final className = studioClass['name'] ?? 'Class';
-    final studioName = studio['name'] ?? 'Studio';
-    final instructorName = studioClass['instructor_name'] ?? 'Instructor';
-    final dateStr = studioClass['date'] ?? 'Date';
-    final startTimeStr = studioClass['start_time'] ?? 'Time';
-    
-    // Formatting time roughly
-    String formatTime(String time) {
-      if (time.length >= 5) return time.substring(0, 5);
-      return time;
-    }
-    final formattedTime = formatTime(startTimeStr);
+
+    final className = studioClass['name'] ?? 'Experiencia';
+    final studioName = studio['name'] ?? 'Estudio';
+    final instructorName = studioClass['instructor_name'] ?? 'Por asignar';
+    final dateStr = MovanaDates.formatShortEs(
+      MovanaDates.resolveEffectiveDate(studioClass),
+    );
+    final startTimeStr = studioClass['start_time']?.toString() ?? '00:00';
+    final formattedTime = MovanaDates.formatTime24(startTimeStr);
+    final rawLocation = studio['location']?.toString() ?? 'Ubicación no disponible';
+    final lat = studio['latitude'];
+    final lng = studio['longitude'];
     
     final creditsUsed = data['credits_used'] ?? 0;
     final balanceAfter = data['credits_available'] ?? 0;
@@ -38,7 +41,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'Booking Confirmed',
+          'Reserva confirmada',
           style: TextStyle(
             color: Color(0xFF0B191D),
             fontSize: 18,
@@ -83,7 +86,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
 
             // Success Message
             const Text(
-              'You\'re Booked! 🎉',
+              '¡Reserva confirmada!',
               style: TextStyle(
                 color: Color(0xFF2D6A4F),
                 fontSize: 24,
@@ -93,7 +96,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'See you at $className on $dateStr\nat $formattedTime. A confirmation has been sent to\nyour email.',
+              'Nos vemos en $className el $dateStr\na las $formattedTime. Enviamos el detalle de tu\nreserva a tu correo electrónico.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Color(0xFF404943),
@@ -116,7 +119,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Booking Summary',
+                    'Resumen de la reserva',
                     style: TextStyle(
                       color: Color(0xFF0F5238),
                       fontSize: 16,
@@ -127,13 +130,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   const SizedBox(height: 16),
                   _buildSummaryRow(
                     icon: Icons.fitness_center,
-                    label: 'Class',
+                    label: 'Experiencia',
                     value: className,
                   ),
                   const SizedBox(height: 12),
                   _buildSummaryRow(
                     icon: Icons.location_on_outlined,
-                    label: 'Studio',
+                    label: 'Estudio',
                     value: studioName,
                   ),
                   const SizedBox(height: 12),
@@ -145,7 +148,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   const SizedBox(height: 12),
                   _buildSummaryRow(
                     icon: Icons.calendar_today_outlined,
-                    label: 'Date & Time',
+                    label: 'Fecha y hora',
                     value: '$dateStr\n$formattedTime',
                   ),
                   const SizedBox(height: 16),
@@ -155,7 +158,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Credits Used',
+                        'Créditos usados',
                         style: TextStyle(
                           color: Color(0xFF404943),
                           fontSize: 14,
@@ -164,7 +167,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                         ),
                       ),
                       Text(
-                        '-${creditsUsed.toString().padLeft(2, '0')} credits',
+                        '-${creditsUsed.toString().padLeft(2, '0')} créditos',
                         style: const TextStyle(
                           color: Color(0xFF93000A),
                           fontSize: 14,
@@ -187,7 +190,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                           ),
                           SizedBox(width: 8),
                           Text(
-                            'New Balance',
+                            'Nuevo saldo',
                             style: TextStyle(
                               color: Color(0xFF404943),
                               fontSize: 14,
@@ -198,7 +201,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                         ],
                       ),
                       Text(
-                        '${balanceAfter.toString().padLeft(2, '0')} credits',
+                        '${balanceAfter.toString().padLeft(2, '0')} créditos',
                         style: const TextStyle(
                           color: Color(0xFF0F5238),
                           fontSize: 14,
@@ -235,7 +238,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Location',
+                    'Ubicación',
                     style: TextStyle(
                       color: Color(0xFF191C1A),
                       fontSize: 16,
@@ -244,18 +247,41 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Google Map Integration
                   Container(
                     width: double.infinity,
-                    height: 120,
-                    clipBehavior: Clip.antiAlias,
+                    height: 112,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
+                      color: const Color(0xFFE7EDE6),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Image.asset(
-                      'assets/map.png',
-                      fit: BoxFit.cover,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final query = (lat != null && lng != null)
+                            ? '$lat,$lng'
+                            : Uri.encodeComponent('$studioName $rawLocation Ecuador');
+                        final uri = Uri.parse(
+                          'https://www.google.com/maps/search/?api=1&query=$query',
+                        );
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.map_rounded, size: 32, color: Color(0xFF0F5238)),
+                          SizedBox(height: 6),
+                          Text(
+                            'Ver en Google Maps',
+                            style: TextStyle(
+                              color: Color(0xFF0F5238),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -277,7 +303,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              studio['location'] ?? 'Location not available',
+                              rawLocation,
                               style: const TextStyle(
                                 color: Color(0xFF404943),
                                 fontSize: 13,
@@ -289,32 +315,46 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                           ],
                         ),
                       ),
-                      Column(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFE7E9E5),
-                              shape: BoxShape.circle,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () async {
+                          final query = (lat != null && lng != null)
+                              ? '$lat,$lng'
+                              : Uri.encodeComponent('$studioName $rawLocation Ecuador');
+                          final uri = Uri.parse(
+                            'https://www.google.com/maps/search/?api=1&query=$query',
+                          );
+                          if (await canLaunchUrl(uri)) {
+                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          }
+                        },
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE7E9E5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.navigation_outlined,
+                                color: Color(0xFF0F5238),
+                                size: 22,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.navigation_outlined,
-                              color: Color(0xFF0F5238),
-                              size: 22,
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Cómo llegar',
+                              style: TextStyle(
+                                color: Color(0xFF0F5238),
+                                fontSize: 10,
+                                fontFamily: 'Lexend',
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Directions',
-                            style: TextStyle(
-                              color: Color(0xFF0F5238),
-                              fontSize: 10,
-                              fontFamily: 'Lexend',
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -339,7 +379,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   elevation: 0,
                 ),
                 child: const Text(
-                  'View My Bookings',
+                  'Ver mis reservas',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -367,7 +407,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   ),
                 ),
                 child: const Text(
-                  'Back to Home',
+                  'Volver al inicio',
                   style: TextStyle(
                     color: Color(0xFF0F5238),
                     fontSize: 15,
@@ -381,7 +421,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               width: double.infinity,
               child: TextButton(
                 onPressed: () {
-                  // Cancel logic
+                  Navigator.pushNamed(context, AppRoutes.bookings);
                 },
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -390,7 +430,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   ),
                 ),
                 child: const Text(
-                  'Cancel Booking',
+                  'Gestionar o cancelar reserva',
                   style: TextStyle(
                     color: Color(0xFFB3261E),
                     fontSize: 15,

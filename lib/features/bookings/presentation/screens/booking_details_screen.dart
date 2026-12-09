@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
 import '../../../reservation/services/booking_service.dart';
 
 class BookingDetailsScreen extends StatefulWidget {
@@ -48,7 +49,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
       await _fetchBookings();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking cancelled'), backgroundColor: Colors.green),
+          const SnackBar(content: Text('Reserva cancelada'), backgroundColor: Colors.green),
         );
       }
     } catch (e) {
@@ -74,7 +75,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Booking Details'),
+        title: const Text('Detalle de reservas'),
         centerTitle: true,
         bottom: TabBar(
           controller: _tabController,
@@ -82,9 +83,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
           unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,
           tabs: const [
-            Tab(text: 'Upcoming'),
-            Tab(text: 'Past'),
-            Tab(text: 'Cancelled'),
+            Tab(text: 'Próximas'),
+            Tab(text: 'Pasadas'),
+            Tab(text: 'Canceladas'),
           ],
         ),
       ),
@@ -93,9 +94,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
           : TabBarView(
               controller: _tabController,
               children: [
-                _buildList(_upcoming, 'Upcoming', canCancel: true),
-                _buildList(_past, 'Past', canReview: true),
-                _buildList(_cancelled, 'Cancelled'),
+                _buildList(_upcoming, 'próximas', canCancel: true),
+                _buildList(_past, 'pasadas', canReview: true),
+                _buildList(_cancelled, 'canceladas'),
               ],
             ),
     );
@@ -115,7 +116,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
             Icon(Icons.event_busy, size: 72, color: Colors.grey[300]),
             const SizedBox(height: 12),
             Text(
-              'No $emptyLabel bookings',
+              'Sin reservas $emptyLabel',
               style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
             ),
           ],
@@ -131,18 +132,25 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
         separatorBuilder: (_, __) => const SizedBox(height: 16),
         itemBuilder: (context, index) {
           final item = list[index];
-          final cls = item['studio_class'] ?? {};
+          final cls = item['studio_class'] is Map
+              ? Map<String, dynamic>.from(item['studio_class'] as Map)
+              : <String, dynamic>{};
           final studio = item['studio'] ?? {};
           final status = (item['status'] ?? 'confirmed').toString();
           final credits = item['credits_used'] ?? cls['price'] ?? 0;
 
+          final statusLabel = status == 'cancelled'
+              ? 'Cancelada'
+              : (status == 'completed' ? 'Completada' : 'Confirmada');
+
           return _BookingCard(
-            title: cls['name']?.toString() ?? 'Class',
-            studio: studio['name']?.toString() ?? 'Movana Studio',
-            date: '${cls['date'] ?? ''} • ${(cls['start_time'] ?? '').toString().padRight(5).substring(0, 5)}',
-            instructor: cls['instructor_name']?.toString() ?? 'Instructor',
+            title: cls['name']?.toString() ?? 'Experiencia',
+            studio: studio['name']?.toString() ?? 'Estudio Movana',
+            date:
+                '${MovanaDates.formatShortEs(MovanaDates.resolveEffectiveDate(cls))} • ${MovanaDates.formatTime24(cls['start_time']?.toString())}',
+            instructor: cls['instructor_name']?.toString() ?? 'Por asignar',
             credits: int.tryParse(credits.toString()) ?? 0,
-            status: status.isEmpty ? 'Confirmed' : '${status[0].toUpperCase()}${status.substring(1)}',
+            status: statusLabel,
             statusColor: status == 'cancelled' ? AppColors.error : AppColors.success,
             onViewDetails: () {
               final classId = int.tryParse(cls['id']?.toString() ?? '');
@@ -237,7 +245,7 @@ class _BookingCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Icon(
-                      status.toLowerCase() == 'cancelled' ? Icons.cancel : Icons.check_circle,
+                      status.toLowerCase().contains('cancel') ? Icons.cancel : Icons.check_circle,
                       size: 16,
                       color: statusColor,
                     ),
@@ -277,7 +285,7 @@ class _BookingCard extends StatelessWidget {
                 const Icon(Icons.bolt, size: 16, color: Colors.amber),
                 const SizedBox(width: 4),
                 Text(
-                  '$credits credits',
+                  '$credits créditos',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                 ),
               ],
@@ -293,7 +301,7 @@ class _BookingCard extends StatelessWidget {
                     side: BorderSide(color: AppColors.primary),
                     foregroundColor: AppColors.primary,
                   ),
-                  child: const Text('View Class >'),
+                  child: const Text('Ver detalle >'),
                 ),
               ),
               if (onLeaveReview != null) ...[
@@ -302,7 +310,7 @@ class _BookingCard extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onLeaveReview,
                     icon: const Icon(Icons.star, size: 18, color: Colors.white),
-                    label: const Text('Leave Review', style: TextStyle(color: Colors.white)),
+                    label: const Text('Opinar', style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
                   ),
                 ),
@@ -313,7 +321,7 @@ class _BookingCard extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: onCancel,
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    child: const Text('Cancel', style: TextStyle(color: Colors.white)),
+                    child: const Text('Cancelar', style: TextStyle(color: Colors.white)),
                   ),
                 ),
               ],

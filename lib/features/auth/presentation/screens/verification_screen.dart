@@ -34,7 +34,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter the 6-digit code')),
+        const SnackBar(content: Text('Ingresa el código de 6 dígitos')),
       );
       return;
     }
@@ -64,8 +64,8 @@ class _VerificationScreenState extends State<VerificationScreen> {
             SnackBar(
               content: Text(
                 loggedIn
-                    ? 'Account verified! Welcome to Movana.'
-                    : 'Account verified! Please sign in.',
+                    ? '¡Cuenta verificada! Bienvenido a Movana.'
+                    : '¡Cuenta verificada! Por favor inicia sesión.',
               ),
               backgroundColor: Colors.green,
             ),
@@ -102,7 +102,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('A new code has been sent to your email.'),
+            content: Text('Enviamos un nuevo código a tu correo.'),
             backgroundColor: Colors.green,
           ),
         );
@@ -146,7 +146,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Verify your Email',
+                'Verifica tu correo',
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
@@ -154,7 +154,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Please enter the 6-digit verification code sent to $email',
+                'Ingresa el código de verificación de 6 dígitos enviado a $email',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -182,7 +182,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 child: Column(
                   children: [
                     Text(
-                      "Didn't receive code?",
+                      '¿No recibiste el código?',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     TextButton(
@@ -190,7 +190,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                           ? null
                           : () => _handleResend(email, isPasswordReset),
                       child: Text(
-                        _isResending ? 'Sending...' : 'Resend code',
+                        _isResending ? 'Enviando...' : 'Reenviar código',
                         style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -199,7 +199,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const Spacer(),
               CustomButton(
-                text: 'Verify',
+                text: 'Verificar',
                 onPressed: () => _handleVerify(email, isPasswordReset),
                 isLoading: _isLoading,
               ),

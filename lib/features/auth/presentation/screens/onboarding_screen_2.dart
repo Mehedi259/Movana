@@ -100,7 +100,7 @@ class OnboardingScreen2 extends StatelessWidget {
               
               // Title
               const Text(
-                'Book Seamlessly with Credits',
+                'Reserva fácilmente con créditos',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -115,7 +115,7 @@ class OnboardingScreen2 extends StatelessWidget {
               
               // Description
               const Text(
-                'Enjoy the flexibility to book classes anytime without complicated payments. Use credits to explore different studios, and stay in control of your fitness journey.',
+                'Disfruta la libertad de reservar tus experiencias en segundos y sin pagos complicados. Usa tus créditos en múltiples estudios y lleva el control de tu bienestar.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),
@@ -152,7 +152,7 @@ class OnboardingScreen2 extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Next',
+                            'Siguiente',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,

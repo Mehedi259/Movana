@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/movana_cities.dart';
 import '../../../core/utils/shared_prefs_helper.dart';
 
 class HomeService {
@@ -13,6 +14,28 @@ class HomeService {
       _handleException(e);
       rethrow;
     }
+  }
+
+  static Future<List<MovanaCity>> getCities() async {
+    try {
+      final response = await ApiClient.get(
+        Uri.parse(ApiConstants.cities),
+        authenticated: false,
+      );
+      final raw = _processListResponse(response);
+      final parsed = <MovanaCity>[];
+      for (final item in raw) {
+        if (item is Map && item['name'] != null && item['is_active'] != false) {
+          parsed.add(MovanaCity.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+      if (parsed.isNotEmpty) {
+        ecuadorCities = parsed;
+      }
+    } catch (_) {
+      // Keep fallback ecuadorCities cleanly
+    }
+    return ecuadorCities;
   }
 
   static Future<List<dynamic>> getCategories() async {

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_share.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
 import '../../../home/services/home_service.dart';
 import '../../../studio/services/studio_service.dart';
@@ -10,8 +11,13 @@ import '../../../favorites/services/favorites_service.dart';
 
 class ClassDetailsEnhancedScreen extends StatefulWidget {
   final int? classId;
+  final DateTime? selectedDate;
 
-  const ClassDetailsEnhancedScreen({super.key, this.classId});
+  const ClassDetailsEnhancedScreen({
+    super.key,
+    this.classId,
+    this.selectedDate,
+  });
 
   @override
   State<ClassDetailsEnhancedScreen> createState() => _ClassDetailsEnhancedScreenState();
@@ -20,7 +26,7 @@ class ClassDetailsEnhancedScreen extends StatefulWidget {
 class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen> {
   bool _isFavorite = false;
   int _currentImageIndex = 0;
-  
+
   bool _isLoading = true;
   bool _isBooked = false;
   String? _error;
@@ -36,7 +42,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
   Future<void> _fetchClassDetails() async {
     if (widget.classId == null) {
       setState(() {
-        _error = 'No class ID provided';
+        _error = 'No se encontró el identificador de la clase.';
         _isLoading = false;
       });
       return;
@@ -56,21 +62,44 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
       setState(() {
         _classData = data;
         _creditStatus = results[1];
-        _isFavorite = data['is_favorite'] ?? false;
+        _isFavorite = data['is_favorite'] == true;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = e.toString().replaceAll('Exception: ', '');
         _isLoading = false;
       });
     }
+  }
+
+  Widget _brandPlaceholder() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.forestMid],
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.spa_rounded, size: 64, color: AppColors.cream),
+      ),
+    );
+  }
+
+  void _openStudioProfile() {
+    final studioId = int.tryParse('${_classData?['studio'] ?? ''}');
+    if (studioId == null || studioId <= 0) return;
+    Navigator.pushNamed(context, AppRoutes.studioDetails, arguments: studioId);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
+        backgroundColor: AppColors.background,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
@@ -79,23 +108,33 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
 
     if (_error != null || _classData == null) {
       return Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: const Text('Error', style: TextStyle(color: Colors.black)),
-          backgroundColor: Colors.white,
-          iconTheme: const IconThemeData(color: Colors.black),
+          title: const Text('Detalle de Experiencia'),
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.primary,
           elevation: 0,
         ),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Class not found', style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _fetchClassDetails,
-                child: const Text('Retry'),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 46, color: AppColors.error),
+                const SizedBox(height: 12),
+                Text(
+                  _error ?? 'Experiencia no encontrada',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.error, fontSize: 14),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: _fetchClassDetails,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -103,450 +142,511 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
 
     final images = _classData!['images'] as List? ?? [];
     final totalImages = images.isNotEmpty ? images.length : 1;
-    final name = _classData!['name']?.toString() ?? 'Class Details';
-    final studioName = _classData!['studio_name']?.toString() ?? 'Studio';
-    
-    // Formatting Date & Time
-    final dateStr = _classData!['date']?.toString();
-    final timeStr = _classData!['start_time']?.toString();
-    final duration = int.tryParse(_classData!['duration_minutes']?.toString() ?? '60') ?? 60;
-    
-    String displayDate = 'Date TBA';
-    String displayTime = 'Time TBA';
-    
-    if (dateStr != null) {
-      try {
-        final parsedDate = DateTime.parse(dateStr);
-        displayDate = DateFormat('EEE, MMM d').format(parsedDate);
-      } catch (_) {}
-    }
-    
-    if (timeStr != null && timeStr.length > 5) {
-      try {
-        final parsedTime = DateFormat('HH:mm:ss').parse(timeStr);
-        final endTime = parsedTime.add(Duration(minutes: duration));
-        displayTime = '${DateFormat('h:mm a').format(parsedTime)} - ${DateFormat('h:mm a').format(endTime)} ($duration min)';
-      } catch (_) {}
-    }
-    
-    final instructorName = _classData!['instructor_name']?.toString() ?? 'Instructor';
-    final instructorDesignation = _classData!['instructor_designation']?.toString();
+    final name = _classData!['name']?.toString() ?? 'Detalle de Experiencia';
+    final studioName = _classData!['studio_name']?.toString() ?? 'Estudio Aliado';
+    final studioId = int.tryParse('${_classData!['studio'] ?? ''}');
+    final locationAddr = _classData!['studio_address']?.toString() ??
+        _classData!['location']?.toString() ??
+        'Ecuador';
+
+    final duration = int.tryParse('${_classData!['duration_minutes'] ?? 60}') ?? 60;
+    final effectiveDate = MovanaDates.resolveEffectiveDate(
+      _classData!,
+      preferredDate: widget.selectedDate,
+    );
+    final displayDate = MovanaDates.formatShortEs(effectiveDate);
+    final displayTime = MovanaDates.formatTimeRange(_classData!['start_time'], duration);
+    final rawRating = double.tryParse('${_classData!['overall_rating'] ?? 0}') ?? 0.0;
+    final ratingLabel = rawRating > 0 ? rawRating.toStringAsFixed(1) : 'Nuevo';
+
+    final instructorName = (_classData!['instructor_name']?.toString().trim().isNotEmpty == true)
+        ? _classData!['instructor_name'].toString()
+        : 'Especialista del estudio';
+    final instructorDesignation = (_classData!['instructor_designation']?.toString().trim().isNotEmpty == true)
+        ? _classData!['instructor_designation'].toString()
+        : 'Instructor certificado';
     final instructorImage = _classData!['instructor_image']?.toString();
-    
-    final description = _classData!['description']?.toString() ?? 'No description available.';
-    final price = double.tryParse(_classData!['price']?.toString() ?? '0') ?? 0;
-    
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // App Bar with Image
-          SliverAppBar(
-            expandedHeight: 250,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PageView.builder(
-                    itemCount: totalImages,
-                    onPageChanged: (index) {
-                      setState(() {
-                        _currentImageIndex = index;
-                      });
-                    },
-                    itemBuilder: (context, index) {
-                      if (images.isNotEmpty && images[index]['image'] != null) {
-                         return Image.network(
-                           ApiConstants.resolveMediaUrl(images[index]['image'].toString()),
-                           fit: BoxFit.cover,
-                           errorBuilder: (context, error, stackTrace) => Container(
-                             color: Colors.grey[300],
-                             child: const Center(
-                               child: Icon(Icons.fitness_center, size: 80, color: Colors.white54),
-                             ),
-                           ),
-                         );
-                      }
-                      return Container(
-                        color: Colors.grey[300],
-                        child: const Center(
-                          child: Icon(Icons.fitness_center, size: 80, color: Colors.white54),
-                        ),
-                      );
-                    },
-                  ),
-                  Positioned(
-                    bottom: 16,
-                    right: 16,
+
+    final description = (_classData!['description']?.toString().trim().isNotEmpty == true)
+        ? _classData!['description'].toString()
+        : 'Experiencia de bienestar verificada en Movana Ecuador.';
+    final price = double.tryParse('${_classData!['price'] ?? 0}') ?? 0;
+    final classId = int.tryParse('${_classData!['id'] ?? widget.classId ?? 0}') ?? 0;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.pop(context, _isFavorite);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 250,
+              pinned: true,
+              backgroundColor: AppColors.background,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context, _isFavorite),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppColors.surface.withValues(alpha: 0.94),
+                        shape: BoxShape.circle,
                       ),
-                      child: Text(
-                        '${_currentImageIndex + 1} / $totalImages',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      child: const Icon(Icons.arrow_back_rounded, color: AppColors.primary, size: 20),
+                    ),
+                  ),
+                ),
+              ),
+              flexibleSpace: FlexibleSpaceBar(
+                background: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PageView.builder(
+                      itemCount: totalImages,
+                      onPageChanged: (index) {
+                        setState(() => _currentImageIndex = index);
+                      },
+                      itemBuilder: (context, index) {
+                        if (images.isNotEmpty && images[index]['image'] != null) {
+                          return Image.network(
+                            ApiConstants.resolveMediaUrl(images[index]['image'].toString()),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _brandPlaceholder(),
+                          );
+                        }
+                        return _brandPlaceholder();
+                      },
+                    ),
+                    Positioned(
+                      bottom: 16,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
                         ),
+                        child: Text(
+                          '${_currentImageIndex + 1} / $totalImages',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: () => MovanaShare.shareText(
+                        context,
+                        subject: '$name en $studioName - Movana',
+                        text: MovanaShare.buildClassShareText(
+                          className: name,
+                          studioName: studioName,
+                          dateLabel: displayDate,
+                          timeLabel: MovanaDates.formatTime24(_classData!['start_time']),
+                        ),
+                        copiedToast: 'Enlace de la clase copiado para compartir',
+                      ),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface.withValues(alpha: 0.94),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.ios_share_rounded, color: AppColors.primary, size: 19),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () async {
+                                if (widget.classId == null) return;
+                                final previousState = _isFavorite;
+                                setState(() => _isFavorite = !_isFavorite);
+                                try {
+                                  final newState = await FavoritesService.toggleFavoriteClass(widget.classId!);
+                                  if (mounted) {
+                                    setState(() => _isFavorite = newState);
+                                  }
+                                } catch (_) {
+                                  if (mounted) {
+                                    setState(() => _isFavorite = previousState);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('No se pudo actualizar favoritos')),
+                                    );
+                                  }
+                                }
+                              },
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: AppColors.forestSoft,
+                                  borderRadius: BorderRadius.circular(9999),
+                                ),
+                                child: Icon(
+                                  _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  size: 20,
+                                  color: _isFavorite ? AppColors.error : AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.accentGoldLight,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 16, color: AppColors.accentGold),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    ratingLabel,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: studioId != null ? _openStudioProfile : null,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  studioName,
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                                if (studioId != null) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_today_rounded, size: 20, color: AppColors.primary),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      displayDate,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    Text(
+                                      displayTime,
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: classId > 0
+                                    ? () => MovanaDates.showAddToCalendarSheet(
+                                          context,
+                                          classId: classId,
+                                          className: name,
+                                          studioName: studioName,
+                                          location: locationAddr,
+                                          effectiveDate: effectiveDate,
+                                          rawStartTime: _classData!['start_time'],
+                                          durationMinutes: duration,
+                                        )
+                                    : null,
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  backgroundColor: AppColors.forestSoft,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Agregar al\ncalendario',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              if (instructorImage != null && instructorImage.isNotEmpty)
+                                CircleAvatar(
+                                  radius: 24,
+                                  backgroundImage: NetworkImage(ApiConstants.resolveMediaUrl(instructorImage)),
+                                  backgroundColor: AppColors.forestSoft,
+                                )
+                              else
+                                CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: AppColors.forestSoft,
+                                  child: const Icon(Icons.person_rounded, color: AppColors.primary),
+                                ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      instructorName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    Text(
+                                      instructorDesignation,
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Detalles',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          description,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                            height: 1.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 26),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      border: const Border(top: BorderSide(color: AppColors.border)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, -2),
+                        ),
+                      ],
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${price.toInt()} créditos',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                const Text(
+                                  'Cancelación gratis (+12h)',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                final isActiveSub = _creditStatus['is_active'] == true;
+                                final hasPrevSub = _creditStatus['has_previous_subscription'] == true;
+                                final totalCr = int.tryParse('${_creditStatus['total_available'] ?? 0}') ?? 0;
+                                final neededCr = price.toInt();
+                                final hasEnoughCr = totalCr >= neededCr;
+                                final canBookNow = !_isBooked && isActiveSub && hasEnoughCr;
+
+                                String btnLabel;
+                                if (_isBooked) {
+                                  btnLabel = 'Reservado';
+                                } else if (!isActiveSub) {
+                                  btnLabel = hasPrevSub ? 'Reactivar plan' : 'Suscríbete para reservar';
+                                } else if (!hasEnoughCr) {
+                                  btnLabel = 'Agregar créditos';
+                                } else {
+                                  btnLabel = 'Reservar';
+                                }
+
+                                return ElevatedButton(
+                                  onPressed: _isBooked
+                                      ? null
+                                      : canBookNow
+                                          ? () async {
+                                              final res = await Navigator.pushNamed(
+                                                context,
+                                                AppRoutes.reservation,
+                                                arguments: widget.classId,
+                                              );
+                                              if (res == true && mounted) {
+                                                setState(() => _isBooked = true);
+                                                _fetchClassDetails();
+                                              }
+                                            }
+                                          : () {
+                                              if (!isActiveSub) {
+                                                showUpgradePlanSheet(
+                                                  context,
+                                                  creditStatus: _creditStatus,
+                                                  onSuccess: _fetchClassDetails,
+                                                );
+                                              } else {
+                                                showAddCreditsSheet(
+                                                  context,
+                                                  isActiveSubscription: true,
+                                                  onSuccess: _fetchClassDetails,
+                                                );
+                                              }
+                                            },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: canBookNow ? AppColors.primary : AppColors.forestSoft,
+                                    foregroundColor: canBookNow ? Colors.white : AppColors.primary,
+                                    padding: const EdgeInsets.symmetric(vertical: 15),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    btnLabel,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.share, color: Colors.black),
-                onPressed: () {},
-              ),
-            ],
-          ),
-          // Content
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Class Title and Rating
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () async {
-                              if (widget.classId == null) return;
-                              
-                              final previousState = _isFavorite;
-                              setState(() => _isFavorite = !_isFavorite);
-                              
-                              try {
-                                final newState = await FavoritesService.toggleFavoriteClass(widget.classId!);
-                                if (mounted) {
-                                  setState(() => _isFavorite = newState);
-                                }
-                              } catch (e) {
-                                if (mounted) {
-                                  setState(() => _isFavorite = previousState);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Failed to update favorite status')),
-                                  );
-                                }
-                              }
-                            },
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF2F4F0),
-                                borderRadius: BorderRadius.circular(9999),
-                              ),
-                              child: Icon(
-                                _isFavorite ? Icons.favorite : Icons.favorite_border,
-                                size: 20,
-                                color: _isFavorite ? Colors.red : const Color(0xFF404943),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.amber[50],
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.star, size: 16, color: Colors.amber),
-                                SizedBox(width: 4),
-                                Text(
-                                  '4.8',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                     // Ensure we have studio_id to navigate if needed
-                                  },
-                                  child: Text(
-                                    studioName,
-                                    style: TextStyle(
-                                      color: AppColors.primary,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // Date and Time
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey[200]!),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.calendar_today, size: 20, color: AppColors.textSecondary),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    displayDate,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  Text(
-                                    displayTime,
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {},
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                              ),
-                              child: Text(
-                                'Add to\ncalendar',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Instructor
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey[200]!),
-                        ),
-                        child: Row(
-                          children: [
-                            if (instructorImage != null && instructorImage.isNotEmpty)
-                              CircleAvatar(
-                                radius: 24,
-                                backgroundImage: NetworkImage(ApiConstants.resolveMediaUrl(instructorImage)),
-                                backgroundColor: Colors.grey[300],
-                              )
-                            else
-                              CircleAvatar(
-                                radius: 24,
-                                backgroundColor: Colors.grey[300],
-                                child: const Icon(Icons.person),
-                              ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    instructorName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  Text(
-                                    instructorDesignation ?? 'Instructor',
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Details Section
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Details',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        description,
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14,
-                          height: 1.6,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 32),
-                // Bottom Info and Reserve Button
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        offset: const Offset(0, -2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${price.toInt()} credits',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            Text(
-                              'Cancellation policy applies',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Builder(
-                          builder: (context) {
-                            final isActiveSub = _creditStatus['is_active'] == true;
-                            final hasPrevSub = _creditStatus['has_previous_subscription'] == true;
-                            final totalCr = int.tryParse('${_creditStatus['total_available'] ?? 0}') ?? 0;
-                            final neededCr = price.toInt();
-                            final hasEnoughCr = totalCr >= neededCr;
-                            final canBookNow = !_isBooked && isActiveSub && hasEnoughCr;
-
-                            String btnLabel;
-                            if (_isBooked) {
-                              btnLabel = 'Reserved';
-                            } else if (!isActiveSub) {
-                              btnLabel = hasPrevSub ? 'Resubscribe to book' : 'Subscribe to book';
-                            } else if (!hasEnoughCr) {
-                              btnLabel = 'Upgrade plan to book';
-                            } else {
-                              btnLabel = 'Reserve';
-                            }
-
-                            return ElevatedButton(
-                              onPressed: _isBooked
-                                  ? null
-                                  : canBookNow
-                                      ? () async {
-                                          final res = await Navigator.pushNamed(
-                                            context,
-                                            AppRoutes.reservation,
-                                            arguments: widget.classId,
-                                          );
-                                          if (res == true && mounted) {
-                                            setState(() {
-                                              _isBooked = true;
-                                            });
-                                            _fetchClassDetails();
-                                          }
-                                        }
-                                      : () => showUpgradePlanSheet(
-                                            context,
-                                            creditStatus: _creditStatus,
-                                            onSuccess: _fetchClassDetails,
-                                          ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: canBookNow ? AppColors.primary : const Color(0xFFE2E3DF),
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Text(
-                                btnLabel,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: canBookNow ? 16 : 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: canBookNow ? Colors.white : const Color(0xFF5B675E),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

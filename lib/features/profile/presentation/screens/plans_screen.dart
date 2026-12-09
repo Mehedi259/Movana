@@ -63,7 +63,7 @@ class _PlansScreenState extends State<PlansScreen> {
     await showNuveiCheckoutSheet(
       context,
       orderType: 'subscription',
-      itemLabel: '${plan['name'] ?? 'Plan'} Monthly Membership',
+      itemLabel: 'Membresía mensual ${plan['name'] ?? 'Plan'}',
       baseAmount: price,
       planId: pid,
       onSuccess: _loadData,
@@ -76,7 +76,7 @@ class _PlansScreenState extends State<PlansScreen> {
     await showNuveiCheckoutSheet(
       context,
       orderType: 'credit_pack',
-      itemLabel: '$packName Top-Up',
+      itemLabel: 'Recarga $packName',
       baseAmount: price,
       packId: packId,
       onSuccess: _loadData,
@@ -91,7 +91,7 @@ class _PlansScreenState extends State<PlansScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['message']?.toString() ?? 'Subscription cancelled.'),
+            content: Text(res['message']?.toString() ?? 'Suscripción cancelada.'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -117,7 +117,7 @@ class _PlansScreenState extends State<PlansScreen> {
     final activePlan = _mySubscription?['plan'];
     final activePlanId = activePlan is Map ? activePlan['id'] : null;
     final activePlanName = activePlan is Map
-        ? (activePlan['name']?.toString() ?? 'Active Plan')
+        ? (activePlan['name']?.toString() ?? 'Plan activo')
         : null;
     final planTotal = activePlan is Map ? (activePlan['credits_per_month'] ?? 1) : 1;
     final double ratio = planTotal > 0 ? (planCredits / planTotal).clamp(0.0, 1.0).toDouble() : 0.0;
@@ -125,7 +125,7 @@ class _PlansScreenState extends State<PlansScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Plans & Credits'),
+        title: const Text('Planes y créditos'),
         centerTitle: true,
       ),
       body: _isLoading
@@ -158,7 +158,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text(
-                                    'Current Balance',
+                                    'Saldo actual',
                                     style: TextStyle(color: Colors.white70, fontSize: 14),
                                   ),
                                   if (activePlanName != null)
@@ -181,7 +181,7 @@ class _PlansScreenState extends State<PlansScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                '$totalAvailable Credits',
+                                '$totalAvailable créditos',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 32,
@@ -194,7 +194,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     const Text(
-                                      'Monthly Plan Credits',
+                                      'Créditos del plan mensual',
                                       style: TextStyle(color: Colors.white70, fontSize: 12),
                                     ),
                                     Text(
@@ -223,7 +223,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                   child: TextButton(
                                     onPressed: _cancelPlan,
                                     child: const Text(
-                                      'Cancel Auto-Renew',
+                                      'Cancelar renovación automática',
                                       style: TextStyle(
                                         color: Colors.white,
                                         decoration: TextDecoration.underline,
@@ -237,12 +237,12 @@ class _PlansScreenState extends State<PlansScreen> {
                         ),
                         const SizedBox(height: 28),
                         const Text(
-                          'Choose Your Plan',
+                          'Elige tu plan',
                           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 14),
                         if (_plans.isEmpty)
-                          const Text('No active plans available right now.')
+                          const Text('No hay planes activos disponibles en este momento.')
                         else
                           ..._plans.map((plan) {
                             final int pid = plan['id'];
@@ -256,14 +256,14 @@ class _PlansScreenState extends State<PlansScreen> {
                               child: _PlanCard(
                                 name: (plan['name'] ?? 'PLAN').toString().toUpperCase(),
                                 price: '\$${price.toStringAsFixed(0)}',
-                                priceDetail: '/mo (\$$perCredit / credit)',
+                                priceDetail: '/mes (\$$perCredit / crédito)',
                                 features: [
-                                  '$credits Credits monthly',
+                                  '$credits créditos al mes',
                                   if ((plan['description'] ?? '').toString().isNotEmpty)
                                     plan['description'].toString(),
-                                  'Access verified Movana studios',
+                                  'Acceso a estudios aliados Movana',
                                 ],
-                                buttonText: isCurrent ? 'Current Plan' : 'Select Plan',
+                                buttonText: isCurrent ? 'Plan actual' : 'Seleccionar plan',
                                 isRecommended: (plan['slug']?.toString() == 'pro'),
                                 isCurrent: isCurrent,
                                 onTap: isCurrent ? () {} : () => _subscribeToPlan(Map<String, dynamic>.from(plan as Map)),
@@ -272,12 +272,12 @@ class _PlansScreenState extends State<PlansScreen> {
                           }),
                         const SizedBox(height: 24),
                         const Text(
-                          'Buy Extra Credits',
+                          'Comprar créditos extra',
                           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 14),
                         if (_packs.isEmpty)
-                          const Text('No credit packs available right now.')
+                          const Text('No hay paquetes de créditos disponibles ahora.')
                         else
                           GridView.builder(
                             shrinkWrap: true,
@@ -295,10 +295,10 @@ class _PlansScreenState extends State<PlansScreen> {
                               final double pr = double.tryParse(pack['price']?.toString() ?? '0') ?? 0;
                               final per = cr > 0 ? (pr / cr).toStringAsFixed(2) : '0.00';
                               return _CreditPackage(
-                                credits: '+$cr Credits',
+                                credits: '+$cr créditos',
                                 price: '\$${pr.toStringAsFixed(0)}',
-                                pricePerCredit: '(\$$per / credit)',
-                                onTap: () => _buyPack(Map<String, dynamic>.from(pack as Map), '+$cr Credits'),
+                                pricePerCredit: '(\$$per / crédito)',
+                                onTap: () => _buyPack(Map<String, dynamic>.from(pack as Map), '+$cr créditos'),
                               );
                             },
                           ),

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_share.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
 import '../../../favorites/services/favorites_service.dart';
 import '../../../home/services/home_service.dart';
@@ -139,12 +139,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     return exactOrWeekly.isNotEmpty ? exactOrWeekly : raw;
   }
 
-  String _formatTime(dynamic rawTime) {
-    final s = (rawTime ?? '').toString();
-    final parts = s.split(':');
-    if (parts.length < 2) return s.isEmpty ? 'Flexible' : s;
-    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
-  }
+  String _formatTime(dynamic rawTime) => MovanaDates.formatTime24(rawTime);
 
   Future<void> _toggleFavorite() async {
     final id = int.tryParse('${_studio?['id'] ?? widget.studioId ?? 0}');
@@ -158,22 +153,25 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       if (mounted) {
         setState(() => _isFavorite = prev);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update favorite status')),
+          const SnackBar(content: Text('No se pudo actualizar favoritos')),
         );
       }
     }
   }
 
   Future<void> _sharePartner() async {
-    final name = _studio?['name']?.toString() ?? 'Movana Partner';
+    final name = _studio?['name']?.toString() ?? 'Estudio Aliado Movana';
     final address = _studio?['full_address']?.toString() ?? 'Ecuador';
-    final text = 'Check out $name ($address) on Movana Ecuador: https://movana.ec';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Partner link copied to clipboard')),
-      );
-    }
+    final text = MovanaShare.buildStudioShareText(
+      studioName: name,
+      address: address,
+    );
+    await MovanaShare.shareText(
+      context,
+      subject: '$name en Movana Ecuador',
+      text: text,
+      copiedToast: 'Enlace del estudio copiado al portapapeles',
+    );
   }
 
   Future<void> _openDirections(double? lat, double? lng) async {
@@ -207,16 +205,16 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     if (_error != null || _studio == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Partner Details')),
+        appBar: AppBar(title: const Text('Detalle del Estudio')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error ?? 'Partner not found', textAlign: TextAlign.center),
+                Text(_error ?? 'Estudio no encontrado', textAlign: TextAlign.center),
                 const SizedBox(height: 14),
-                ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
+                ElevatedButton(onPressed: _loadData, child: const Text('Reintentar')),
               ],
             ),
           ),
@@ -284,7 +282,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              '${(_studio!['classes'] as List? ?? []).length} active experiences',
+                              '${(_studio!['classes'] as List? ?? []).length} experiencias activas',
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
@@ -296,7 +294,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        _studio!['name']?.toString() ?? 'Partner Studio',
+                        _studio!['name']?.toString() ?? 'Estudio Aliado',
                         style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
@@ -310,7 +308,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           const Icon(Icons.star_rounded, size: 17, color: AppColors.accentGold),
                           const SizedBox(width: 4),
                           Text(
-                            rating > 0 ? '${rating.toStringAsFixed(1)} ($reviewCount reviews)' : 'New Partner',
+                            rating > 0 ? '${rating.toStringAsFixed(1)} ($reviewCount reseñas)' : 'Nuevo Aliado',
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -320,7 +318,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           if (dist != null) ...[
                             const Text(' • ', style: TextStyle(color: AppColors.textMuted)),
                             Text(
-                              '${dist.toStringAsFixed(1)} km away',
+                              'A ${dist.toStringAsFixed(1)} km',
                               style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                             ),
                           ],
@@ -347,7 +345,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                             child: _actionPill(
                               icon: _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                               iconColor: _isFavorite ? AppColors.error : AppColors.primary,
-                              label: _isFavorite ? 'Saved' : 'Save',
+                              label: _isFavorite ? 'Guardado' : 'Guardar',
                               onTap: _toggleFavorite,
                             ),
                           ),
@@ -355,7 +353,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           Expanded(
                             child: _actionPill(
                               icon: Icons.ios_share_rounded,
-                              label: 'Share',
+                              label: 'Compartir',
                               onTap: _sharePartner,
                             ),
                           ),
@@ -363,7 +361,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           Expanded(
                             child: _actionPill(
                               icon: Icons.person_add_alt_1_rounded,
-                              label: 'Invite',
+                              label: 'Invitar',
                               onTap: () => showFoundingReferralSheet(context, profile: _profile),
                             ),
                           ),
@@ -372,7 +370,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       if (videos.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         const Text(
-                          'Partner Preview Videos',
+                          'Videos del Estudio',
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                         ),
                         const SizedBox(height: 10),
@@ -417,7 +415,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                           ),
                                           const SizedBox(height: 6),
                                           Text(
-                                            'Watch Clip ${idx + 1}',
+                                            'Ver video ${idx + 1}',
                                             style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
                                           ),
                                         ],
@@ -441,11 +439,11 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 const Text(
-                                  'Schedule',
+                                  'Horarios',
                                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                                 ),
                                 Text(
-                                  isPreviewDay ? '14-Day Preview' : 'Instant Booking',
+                                  isPreviewDay ? 'Vista previa 14 días' : 'Reserva inmediata',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -466,7 +464,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: const Text(
-                                  'No experiences scheduled right now for this partner.',
+                                  'No hay experiencias programadas para este día en este estudio.',
                                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                                 ),
                               )
@@ -478,7 +476,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       const SizedBox(height: 26),
                       // Ratings & Reviews
                       const Text(
-                        'Ratings & Reviews',
+                        'Calificaciones y Reseñas',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 10),
@@ -515,7 +513,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Based on $reviewCount verified Movana reviews',
+                                        'Basado en $reviewCount reseñas verificadas en Movana',
                                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                       ),
                                     ],
@@ -527,7 +525,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                               const Divider(height: 22),
                               ...reviews.take(3).map((r) {
                                 final u = r['user'] is Map ? r['user'] as Map : {};
-                                final author = u['name']?.toString() ?? 'Member';
+                                final author = u['name']?.toString() ?? 'Miembro';
                                 final rVal = int.tryParse('${r['rating'] ?? 5}') ?? 5;
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
@@ -557,7 +555,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       const SizedBox(height: 26),
                       // About + Contact Buttons
                       const Text(
-                        'About Partner',
+                        'Sobre el Estudio',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 8),
@@ -572,7 +570,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              (_studio!['description']?.toString() ?? 'Boutique wellness & fitness partner on Movana Ecuador.').trim(),
+                              (_studio!['description']?.toString() ?? 'Estudio boutique aliado de Movana Ecuador.').trim(),
                               maxLines: _expandAbout ? null : 4,
                               overflow: _expandAbout ? TextOverflow.visible : TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
@@ -582,7 +580,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.only(top: 6),
                                 child: Text(
-                                  _expandAbout ? 'Show less' : 'Read more',
+                                  _expandAbout ? 'Ver menos' : 'Leer más',
                                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                                 ),
                               ),
@@ -595,18 +593,18 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                 if (phone.isNotEmpty)
                                   _contactChip(
                                     Icons.phone_outlined,
-                                    'Call Studio',
+                                    'Llamar',
                                     () => launchUrl(Uri.parse('tel:$phone')),
                                   ),
                                 if (email.isNotEmpty)
                                   _contactChip(
                                     Icons.email_outlined,
-                                    'Email',
+                                    'Correo',
                                     () => launchUrl(Uri.parse('mailto:$email')),
                                   ),
                                 _contactChip(
                                   Icons.directions_rounded,
-                                  'Directions',
+                                  'Cómo llegar',
                                   () => _openDirections(lat, lng),
                                 ),
                               ],
@@ -617,7 +615,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       const SizedBox(height: 26),
                       // How to get there (Embedded Map)
                       const Text(
-                        'How to get there',
+                        'Ubicación',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 10),
@@ -682,7 +680,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                         Icon(Icons.open_in_new_rounded, size: 14, color: AppColors.primary),
                                         SizedBox(width: 5),
                                         Text(
-                                          'Open in Maps',
+                                          'Abrir en Maps',
                                           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                                         ),
                                       ],
@@ -728,11 +726,11 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '$startCr–$endCr credits / booking',
+                            '$startCr–$endCr créditos / reserva',
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
                           Text(
-                            'Wallet balance: ${_totalCredits()} cr',
+                            'Tu saldo: ${_totalCredits()} cr',
                             style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                           ),
                         ],
@@ -743,7 +741,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(165, 48),
                       ),
-                      child: const Text('View Schedule'),
+                      child: const Text('Ver Horarios'),
                     ),
                   ],
                 ),
@@ -828,10 +826,10 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       color: AppColors.surface.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
-                      '$startCr–$endCr credits',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
-                    ),
+                      child: Text(
+                        '$startCr–$endCr créditos',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
+                      ),
                   ),
                 ],
               ),
@@ -900,8 +898,8 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
           final dt = now.add(Duration(days: idx));
           final selected = _selectedDayOffset == idx;
           final isPreview = idx >= 7;
-          final dayName = idx == 0 ? 'TODAY' : DateFormat('EEE').format(dt).toUpperCase();
-          final dayNum = DateFormat('d').format(dt);
+          final dayName = MovanaDates.shortStripDayName(dt, idx);
+          final dayNum = '${dt.day}';
           return GestureDetector(
             onTap: () => setState(() => _selectedDayOffset = idx),
             child: Container(
@@ -960,9 +958,11 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     final duration = cls['duration_minutes'] ?? 50;
     final credits = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
     final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
-    final dateLabel = _selectedDayOffset == 0
-        ? (cls['date']?.toString() ?? 'Today')
-        : DateFormat('EEE, MMM d').format(DateTime.now().add(Duration(days: _selectedDayOffset)));
+    final targetDate = DateTime.now().add(Duration(days: _selectedDayOffset));
+    final dateLabel = MovanaDates.formatShortEs(
+      _selectedDayOffset == 0 ? MovanaDates.resolveEffectiveDate(cls) : targetDate,
+    );
+    final isActiveSub = _creditStatus['is_active'] == true;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -990,19 +990,28 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: GestureDetector(
-              onTap: () => Navigator.pushNamed(context, AppRoutes.classDetails, arguments: cls['id']),
+              onTap: () => Navigator.pushNamed(
+                context,
+                AppRoutes.classDetails,
+                arguments: {
+                  'classId': cls['id'],
+                  'selectedDate': _selectedDayOffset == 0
+                      ? MovanaDates.resolveEffectiveDate(cls)
+                      : targetDate,
+                },
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    cls['name']?.toString() ?? 'Experience',
+                    cls['name']?.toString() ?? 'Experiencia',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${cls['instructor_name'] ?? 'Specialist'} • $spots spots left',
+                    '${cls['instructor_name'] ?? 'Especialista'} • $spots cupos disp.',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
@@ -1016,19 +1025,29 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
             onTap: isPreviewDay
                 ? () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('14-day visibility: Booking opens 7 days before experience.')),
+                      const SnackBar(content: Text('Vista de 14 días: las reservas abren 7 días antes de la clase.')),
                     );
                   }
                 : () => showInstantBookConfirmSheet(
                       context,
                       cls: cls,
-                      studioName: _studio!['name']?.toString() ?? 'Partner',
+                      studioName: _studio!['name']?.toString() ?? 'Estudio Aliado',
                       studioAddress: _studio!['full_address']?.toString() ?? 'Ecuador',
                       totalCredits: _totalCredits(),
+                      isActiveSubscription: isActiveSub,
                       dateLabel: dateLabel,
                       timeStr: timeStr,
                       onBooked: _loadData,
-                      onNeedCredits: () => showAddCreditsSheet(context, onSuccess: _loadData),
+                      onSubscribeFirst: () => showUpgradePlanSheet(
+                        context,
+                        creditStatus: _creditStatus,
+                        onSuccess: _loadData,
+                      ),
+                      onNeedCredits: () => showAddCreditsSheet(
+                        context,
+                        isActiveSubscription: isActiveSub,
+                        onSuccess: _loadData,
+                      ),
                     ),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
@@ -1037,7 +1056,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                isPreviewDay ? 'Preview' : '$credits cr • Book',
+                isPreviewDay ? 'Vista previa' : '$credits cr • Reservar',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,

@@ -31,7 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (_emailController.text.trim().isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter email and password')),
+        const SnackBar(content: Text('Por favor ingresa tu correo y contraseña')),
       );
       return;
     }
@@ -110,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 26),
               const Text(
-                'Welcome Back',
+                '¡Bienvenido de vuelta!',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -120,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Sign in to discover studios, wellness experiences, and instant bookings across Ecuador.',
+                'Inicia sesión para descubrir estudios, bienestar y reservas inmediatas en Ecuador.',
                 style: TextStyle(
                   fontSize: 13.5,
                   color: AppColors.textSecondary,
@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        labelText: 'Email Address',
+                        labelText: 'Correo electrónico',
                         hintText: 'tu@correo.ec',
                         prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
                       ),
@@ -152,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _passwordController,
                       obscureText: _obscurePassword,
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: 'Contraseña',
                         prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -172,13 +172,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           activeColor: AppColors.primary,
                         ),
                         const Text(
-                          'Remember me',
+                          'Recordarme',
                           style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                         ),
                         const Spacer(),
                         TextButton(
                           onPressed: () => Navigator.pushNamed(context, AppRoutes.forgotPassword),
-                          child: const Text('Forgot password?'),
+                          child: const Text('¿Olvidaste tu contraseña?'),
                         ),
                       ],
                     ),
@@ -191,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : const Text('Sign In'),
+                          : const Text('Iniciar Sesión'),
                     ),
                   ],
                 ),
@@ -208,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'INSTANT STAGING PREVIEW',
+                      'ACCESO DEMO INMEDIATO',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10,
@@ -219,7 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Want to explore without creating an account first?',
+                      '¿Quieres explorar la app antes de crear una cuenta?',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
@@ -237,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
                             )
                           : const Icon(Icons.explore_rounded, size: 18),
-                      label: const Text('Explore as Demo Member (50 cr)'),
+                      label: const Text('Explorar como Miembro Demo (50 cr)'),
                     ),
                   ],
                 ),
@@ -247,12 +247,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Text(
-                    "Don't have an account? ",
+                    '¿Aún no tienes cuenta? ',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pushNamed(context, AppRoutes.signUp),
-                    child: const Text('Create Account'),
+                    child: const Text('Crear cuenta'),
                   ),
                 ],
               ),

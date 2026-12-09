@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/utils/movana_dates.dart';
 import '../../../studio/services/studio_service.dart';
 import '../../../profile/services/profile_service.dart';
 import '../../services/booking_service.dart';
@@ -48,7 +48,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
       if (mounted) {
         setState(() => _isDataLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load data: $e')),
+          SnackBar(content: Text('No se pudieron cargar los datos: $e')),
         );
       }
     }
@@ -89,20 +89,21 @@ class _ReservationScreenState extends State<ReservationScreen> {
 
     final classData = _classDetails ?? {};
     final creditData = _creditStatus ?? {};
-    final className = classData['name'] ?? 'Class Name';
+    final className = classData['name'] ?? 'Experiencia';
     
     // Sometimes 'studio' might be an int ID, and 'studio_name' or 'location' has the string
-    String studioName = 'Studio Name';
+    String studioName = 'Estudio Movana';
     if (classData['studio'] is Map) {
-      studioName = classData['studio']['name'] ?? 'Studio Name';
+      studioName = classData['studio']['name'] ?? 'Estudio Movana';
     } else if (classData['studio_name'] != null) {
       studioName = classData['studio_name'].toString();
     } else if (classData['location'] != null) {
       studioName = classData['location'].toString();
     }
     
-    final instructorName = classData['instructor_name'] ?? 'Instructor';
-    final dateStr = classData['date'] ?? 'Date';
+    final dateStr = MovanaDates.formatShortEs(
+      MovanaDates.resolveEffectiveDate(classData),
+    );
     final startTimeStr = classData['start_time'] ?? '00:00:00';
     final endTimeStr = classData['end_time'] ?? '00:00:00';
     
@@ -151,7 +152,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
           ),
         ),
         title: const Text(
-          'Class Reservation',
+          'Reservar experiencia',
           style: TextStyle(
             color: Color(0xFF0B191D),
             fontSize: 18,
@@ -171,7 +172,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
             height: 280,
             child: imageUrl != null 
               ? Image.network(
-                  ApiConstants.baseUrl.replaceAll('/api/v1', '') + imageUrl,
+                  ApiConstants.resolveMediaUrl(imageUrl),
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Container(color: Colors.grey[200]),
                 )
@@ -228,7 +229,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
-                              'Checkout',
+                              'Confirmar reserva',
                               style: TextStyle(
                                 color: Color(0xFF191C1A),
                                 fontSize: 22,
@@ -371,7 +372,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                               SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'This reservation occurs within 12 hours.\nStandard cancellation fees will apply.',
+                                  'Esta reserva ocurre dentro de las próximas 12 horas.\nAplican condiciones de cancelación tardía.',
                                   style: TextStyle(
                                     color: Color(0xFF93000A),
                                     fontSize: 14,
@@ -396,14 +397,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
                           child: Column(
                             children: [
                               _buildCostRow(
-                                'Class cost',
-                                '$classCost credits',
+                                'Costo de la experiencia',
+                                '$classCost créditos',
                                 isValueBold: true,
                               ),
                               const SizedBox(height: 12),
                               _buildCostRow(
-                                'Your balance',
-                                '$userBalance credits',
+                                'Tu saldo actual',
+                                '$userBalance créditos',
                                 isValueBold: true,
                               ),
                               const Padding(
@@ -418,7 +419,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text(
-                                    'Balance after',
+                                    'Saldo restante',
                                     style: TextStyle(
                                       color: Color(0xFF191C1A),
                                       fontSize: 16,
@@ -427,7 +428,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '$balanceAfter credits',
+                                    '$balanceAfter créditos',
                                     style: TextStyle(
                                       color: hasEnoughCredits ? const Color(0xFF0F5238) : Colors.red,
                                       fontSize: 16,
@@ -446,7 +447,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         Center(
                           child: Text.rich(
                             TextSpan(
-                              text: 'By booking you agree to the ',
+                              text: 'Al reservar aceptas nuestra ',
                               style: const TextStyle(
                                 color: Color(0xFF404943),
                                 fontSize: 14,
@@ -455,7 +456,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                               ),
                               children: [
                                 TextSpan(
-                                  text: 'Cancellation Policy',
+                                  text: 'Política de cancelación',
                                   style: const TextStyle(
                                     color: Color(0xFF0F5238),
                                     fontWeight: FontWeight.w600,
@@ -498,7 +499,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                       Icon(Icons.check, size: 20),
                                       SizedBox(width: 8),
                                       Text(
-                                        'Confirm Reservation',
+                                        'Confirmar reserva',
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontFamily: 'Nunito Sans',

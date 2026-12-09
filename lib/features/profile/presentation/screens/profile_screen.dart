@@ -96,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Billing & Nuvei Receipts',
+                        'Facturación y Recibos Nuvei',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       IconButton(
@@ -106,7 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ),
                   const Text(
-                    'Processed via Nuvei / Paymentez Ecuador • Includes 15% Ecuador IVA.',
+                    'Procesado con Nuvei / Paymentez Ecuador • Incluye 15% IVA Ecuador.',
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 12),
@@ -128,7 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               child: Text(
-                                'Nuvei Payments',
+                                'Pagos Nuvei',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -149,7 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               child: Text(
-                                'Credit Ledger',
+                                'Historial de Créditos',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -178,8 +178,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           return Center(
                             child: Text(
                               selectedSubTab == 0
-                                  ? 'No Nuvei card or checkout receipts yet.'
-                                  : 'No credit transactions recorded yet.',
+                                  ? 'Aún no tienes recibos de pagos con Nuvei.'
+                                  : 'Aún no registras movimientos de créditos.',
                               style: const TextStyle(color: AppColors.textSecondary),
                             ),
                           );
@@ -325,19 +325,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Privacy & Data Controls',
+                'Privacidad y Control de Datos',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
               ),
               const SizedBox(height: 6),
               const Text(
-                'MOVANA GROUP S.A. (RUC 1792769507001) handles your personal data under Ecuador LOPDP regulations.',
+                'MOVANA GROUP S.A. (RUC 1792769507001) protege tus datos personales conforme a la LOPDP de Ecuador.',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
-                title: const Text('Privacy Policy', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                title: const Text('Política de Privacidad', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -347,7 +347,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.security_rounded, color: AppColors.primary),
-                title: const Text('Security & Account Deletion', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                title: const Text('Seguridad y Eliminación de Cuenta', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -363,7 +363,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fullName = (_profile['name'] ?? _profile['full_name'] ?? 'Movana Member').toString();
+    final fullName = (_profile['name'] ?? _profile['full_name'] ?? 'Miembro Movana').toString();
     final email = _profile['email']?.toString() ?? '';
     final avatarUrl = ApiConstants.resolveMediaUrl(_profile['profile_picture']?.toString());
     final totalCredits = int.tryParse('${_creditStatus['total_available'] ?? 0}') ?? 0;
@@ -377,10 +377,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final renewsOn = _creditStatus['renews_on']?.toString();
     final scheduledPlan = _creditStatus['scheduled_plan'] is Map ? _creditStatus['scheduled_plan']['name']?.toString() : null;
     final tierValue = planName ?? '—';
-    final membershipHeading = planName ?? 'Movana Membership';
+    final membershipHeading = planName ?? 'Membresía Movana';
     final manageBtnLabel = planName != null
-        ? 'Manage Plan'
-        : (hasPrev ? 'Resubscribe' : 'Subscribe');
+        ? 'Gestionar Plan'
+        : (hasPrev ? 'Reactivar' : 'Suscribirme');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -400,7 +400,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Profile & Settings',
+                          'Perfil y Ajustes',
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
@@ -410,7 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         IconButton(
                           onPressed: _handleLogout,
-                          tooltip: 'Log out',
+                          tooltip: 'Cerrar sesión',
                           icon: const Icon(Icons.logout_rounded, color: AppColors.primary),
                         ),
                       ],
@@ -476,9 +476,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const Divider(height: 24),
                           Row(
                             children: [
-                              _statCol('Experiences', '$_completedExperiences'),
-                              _statCol('Credits', '$totalCredits'),
-                              _statCol('Tier', tierValue),
+                              _statCol('Experiencias', '$_completedExperiences'),
+                              _statCol('Créditos', '$totalCredits'),
+                              _statCol('Plan', tierValue),
                             ],
                           ),
                         ],
@@ -502,7 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'MOVANA MEMBERSHIP',
+                                'MEMBRESÍA MOVANA',
                                 style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.cream),
                               ),
                               GestureDetector(
@@ -539,14 +539,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 4),
                           Text(
                             (isActive && renewsOn != null && renewsOn.isNotEmpty)
-                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Top-Up: $topupCr  •  Renews on $renewsOn'
-                                : 'Plan: $planCr • Rollover (70%): $rolloverCr • Top-Up: $topupCr',
+                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Extra: $topupCr  •  Renueva el $renewsOn'
+                                : 'Plan: $planCr • Rollover (70%): $rolloverCr • Extra: $topupCr',
                             style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.84)),
                           ),
                           if (scheduledPlan != null && scheduledPlan.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(
-                              'Next renewal change: $scheduledPlan',
+                              'Cambio próximo ciclo: $scheduledPlan',
                               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.cream),
                             ),
                           ],
@@ -565,7 +565,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     foregroundColor: AppColors.primary,
                                     minimumSize: const Size(0, 42),
                                   ),
-                                  child: const Text('+ Add Credits', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                  child: const Text('+ Recargar', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -591,11 +591,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    _groupTitle('ACCOUNT & BILLING'),
+                    _groupTitle('CUENTA Y FACTURACIÓN'),
                     _settingsCard([
                       _rowItem(
                         Icons.person_outline_rounded,
-                        'Personal Information',
+                        'Información Personal',
                         onTap: () async {
                           await Navigator.pushNamed(context, AppRoutes.editProfile);
                           _loadData();
@@ -603,8 +603,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.credit_card_outlined,
-                        'Saved Cards & Nuvei Wallet',
-                        subtitle: '$_savedCardsCount saved card(s)',
+                        'Tarjetas Guardadas y Billetera Nuvei',
+                        subtitle: '$_savedCardsCount tarjeta(s) guardada(s)',
                         onTap: () async {
                           await Navigator.pushNamed(context, AppRoutes.paymentMethods);
                           _loadData();
@@ -612,8 +612,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.workspace_premium_outlined,
-                        'Manage Subscription & Billing',
-                        subtitle: 'Upgrade, downgrade, timing or cancel plan',
+                        'Suscripción y Planes',
+                        subtitle: 'Mejorar, cambiar, programar o cancelar plan',
                         onTap: () => showUpgradePlanSheet(
                           context,
                           creditStatus: _creditStatus,
@@ -623,13 +623,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.receipt_long_outlined,
-                        'Billing & Nuvei Receipts',
-                        subtitle: 'DF ID, Auth Code, 15% IVA & Credit Ledger',
+                        'Facturación y Recibos Nuvei',
+                        subtitle: 'ID Transacción, Autorización, 15% IVA y Créditos',
                         onTap: _openBillingHistorySheet,
                       ),
                       _rowItem(
                         Icons.bolt_outlined,
-                        'Credit Wallet & 70% Rollover',
+                        'Billetera de Créditos y Rollover 70%',
                         onTap: () => showRolloverWalletSheet(
                           context,
                           creditStatus: _creditStatus,
@@ -642,16 +642,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.card_giftcard_rounded,
-                        'Founding Referral (+10 Credits)',
+                        'Programa de Referidos (+10 Créditos)',
                         onTap: () => showFoundingReferralSheet(context, profile: _profile),
                       ),
                     ]),
                     const SizedBox(height: 18),
-                    _groupTitle('PREFERENCES'),
+                    _groupTitle('PREFERENCIAS'),
                     _settingsCard([
                       _rowItem(
                         Icons.location_on_outlined,
-                        'City / Region',
+                        'Ciudad / Región',
                         subtitle: _city.fullLabel,
                         onTap: () => showEcuadorCityPicker(
                           context,
@@ -663,41 +663,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.fitness_center_outlined,
-                        'Wellness Interests',
+                        'Intereses de Bienestar',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.fitnessInterests),
                       ),
                       _rowItem(
                         Icons.favorite_border_rounded,
-                        'Saved Partners & Experiences',
+                        'Estudios y Clases Favoritas',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.favorites),
                       ),
                       _rowItem(
                         Icons.lock_outline_rounded,
-                        'Password & Security',
+                        'Contraseña y Seguridad',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.security),
                       ),
                     ]),
                     const SizedBox(height: 18),
-                    _groupTitle('SUPPORT & LEGAL'),
+                    _groupTitle('SOPORTE Y LEGAL'),
                     _settingsCard([
                       _rowItem(
                         Icons.privacy_tip_outlined,
-                        'Privacy & Data Controls',
+                        'Privacidad y Control de Datos',
                         onTap: _openPrivacyControlsSheet,
                       ),
                       _rowItem(
                         Icons.description_outlined,
-                        'Terms & Privacy Policy',
+                        'Términos y Privacidad',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.termsPolicy),
                       ),
                       _rowItem(
                         Icons.help_outline_rounded,
-                        'Help & FAQ',
+                        'Ayuda y Preguntas Frecuentes',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.helpSupport),
                       ),
                       _rowItem(
                         Icons.headset_mic_outlined,
-                        'Contact Movana Support',
+                        'Contactar Soporte Movana',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.contactSupport),
                       ),
                     ]),
@@ -710,7 +710,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: AppColors.surface,
                       ),
                       icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text('Log Out'),
+                      label: const Text('Cerrar Sesión'),
                     ),
                     const SizedBox(height: 12),
                     const Center(

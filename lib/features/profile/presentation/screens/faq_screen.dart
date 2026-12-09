@@ -13,29 +13,29 @@ class _FAQScreenState extends State<FAQScreen> {
 
   final List<Map<String, String>> _faqs = [
     {
-      'question': 'How do I cancel a class?',
+      'question': '¿Cómo cancelo una reserva?',
       'answer':
-          'You can cancel a booked class from the "My Bookings" section. Simply open your upcoming booking and tap "Cancel". If the cancellation is made within the allowed time window, your credits will be returned automatically.',
+          'Puedes cancelar tu reserva desde la pestaña "Reservas". Abre tu próxima sesión y toca "Cancelar". Si cancelas dentro del plazo permitido (más de 12 horas antes), tus créditos volverán automáticamente a tu billetera.',
     },
     {
-      'question': 'How do credits work?',
+      'question': '¿Cómo funcionan los créditos?',
       'answer':
-          'Credits are used to book classes across different studios. Each class requires a specific number of credits depending on factors like time, popularity, and demand. You can purchase credits through subscription plans or top-ups and use them anytime to book sessions.',
+          'Los créditos se usan para reservar experiencias en distintos estudios aliados. Cada clase requiere un número específico de créditos según horario, estudio y demanda. Puedes obtener créditos mediante un plan mensual o recargas extra.',
     },
     {
-      'question': 'Can I roll over my credits?',
+      'question': '¿Puedo acumular mis créditos no usados?',
       'answer':
-          'Yes, unused credits can roll over to the next billing cycle depending on your subscription plan. Please note that rollover limits may apply based on your selected plan.',
+          'Los créditos del plan mensual están disponibles durante tu ciclo de facturación vigente, mientras que los créditos extra o por referidos pueden mantenerse disponibles según tu plan activo.',
     },
     {
-      'question': 'What is the late cancellation policy?',
+      'question': '¿Cuál es la política de cancelación tardía?',
       'answer':
-          'If you cancel a class within the late cancellation window (usually within 12 hours before the class starts), your credits may not be refunded. Missing a class without cancellation may also result in a penalty.',
+          'Si cancelas una sesión dentro de las 12 horas previas al inicio o no asistes, los créditos utilizados podrían no reembolsarse según la política del estudio.',
     },
     {
-      'question': 'Is my personal data safe?',
+      'question': '¿Están seguros mis datos personales?',
       'answer':
-          'To book a class, browse or search for a studio, select your preferred session, and tap "Book Now." Once confirmed, the required credits will be deducted from your balance, and your spot will be reserved instantly.',
+          'Sí. Tus datos personales están protegidos conforme a la Ley Orgánica de Protección de Datos Personales (LOPDP) de Ecuador, y los pagos se procesan de forma segura y tokenizada mediante Nuvei.',
     },
   ];
 
@@ -44,7 +44,7 @@ class _FAQScreenState extends State<FAQScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('FAQs'),
+        title: const Text('Preguntas frecuentes'),
         centerTitle: true,
       ),
       body: ListView.builder(

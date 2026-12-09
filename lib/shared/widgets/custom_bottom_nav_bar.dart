@@ -43,7 +43,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   child: _NavItem(
                     icon: Icons.home_outlined,
                     activeIcon: Icons.home_rounded,
-                    label: 'Home',
+                    label: 'Inicio',
                     isActive: currentIndex == 0,
                     onTap: () {
                       if (currentIndex != 0) {
@@ -56,7 +56,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   child: _NavItem(
                     icon: Icons.search_rounded,
                     activeIcon: Icons.search_rounded,
-                    label: 'Search',
+                    label: 'Buscar',
                     isActive: currentIndex == 1,
                     onTap: () {
                       if (currentIndex != 1) {
@@ -69,7 +69,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   child: _NavItem(
                     icon: Icons.calendar_today_outlined,
                     activeIcon: Icons.calendar_today_rounded,
-                    label: 'Bookings',
+                    label: 'Reservas',
                     isActive: currentIndex == 2,
                     onTap: () {
                       if (currentIndex != 2) {
@@ -82,7 +82,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   child: _NavItem(
                     icon: Icons.favorite_border_rounded,
                     activeIcon: Icons.favorite_rounded,
-                    label: 'Favorites',
+                    label: 'Favoritos',
                     isActive: currentIndex == 3,
                     onTap: () {
                       if (currentIndex != 3) {
@@ -95,7 +95,7 @@ class CustomBottomNavBar extends StatelessWidget {
                   child: _NavItem(
                     icon: Icons.person_outline_rounded,
                     activeIcon: Icons.person_rounded,
-                    label: 'Profile',
+                    label: 'Perfil',
                     isActive: currentIndex == 4,
                     onTap: () {
                       if (currentIndex != 4) {
