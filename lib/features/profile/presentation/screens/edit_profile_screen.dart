@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../services/profile_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -18,7 +19,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _dobController = TextEditingController();
-  final _locationController = TextEditingController(text: 'Guayaquil, Ecuador');
+  final _locationController = TextEditingController();
 
   static const List<Map<String, String>> _countryCodes = [
     {'flag': '🇪🇨', 'code': '+593', 'name': 'Ecuador'},
@@ -87,9 +88,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         }
 
         final g = data['gender']?.toString().trim() ?? '';
-        if (g.isNotEmpty) _selectedGender = g;
+        if (g.isNotEmpty) {
+          _selectedGender = ['Female', 'Male', 'Prefer not to say'].contains(g)
+              ? g
+              : (g.toLowerCase().contains('prefer') || g.toLowerCase() == 'other'
+                  ? 'Prefer not to say'
+                  : 'Female');
+        }
         final loc = data['location']?.toString().trim() ?? '';
-        if (loc.isNotEmpty) _locationController.text = loc;
+        _locationController.text = loc;
 
         _isLoading = false;
       });
@@ -151,7 +158,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+          SnackBar(content: Text(MovanaHelpers.formatError(e))),
         );
       }
     }
@@ -305,8 +312,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         centerTitle: true,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -394,7 +405,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               TextField(
                                 controller: _firstNameController,
                                 textCapitalization: TextCapitalization.words,
-                                decoration: const InputDecoration(hintText: 'Maria'),
+                                decoration: const InputDecoration(hintText: 'Ej: María'),
                               ),
                             ],
                           ),
@@ -408,7 +419,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               TextField(
                                 controller: _lastNameController,
                                 textCapitalization: TextCapitalization.words,
-                                decoration: const InputDecoration(hintText: 'Mora'),
+                                decoration: const InputDecoration(hintText: 'Ej: Mora'),
                               ),
                             ],
                           ),
@@ -424,7 +435,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             controller: _emailController,
                             readOnly: true,
                             decoration: const InputDecoration(
-                              hintText: 'maria.mora@movana.ec',
+                              hintText: 'Ej: maria.mora@movana.ec',
                               prefixIcon: Icon(Icons.email_outlined, size: 19, color: AppColors.primary),
                             ),
                           ),
@@ -473,13 +484,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: TextField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(hintText: '123456789'),
+                            decoration: const InputDecoration(hintText: 'Ej: 0991234567'),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
@@ -488,8 +500,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               _fieldLabel('FECHA DE NACIMIENTO'),
                               TextField(
                                 controller: _dobController,
-                                keyboardType: TextInputType.datetime,
-                                decoration: const InputDecoration(hintText: '15/02/1995'),
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [DateSlashInputFormatter()],
+                                decoration: const InputDecoration(
+                                  hintText: 'dd/mm/aaaa',
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                ),
                               ),
                             ],
                           ),
@@ -501,13 +517,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             children: [
                               _fieldLabel('GÉNERO'),
                               DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 initialValue: ['Female', 'Male', 'Prefer not to say'].contains(_selectedGender)
                                     ? _selectedGender
                                     : 'Female',
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                                ),
                                 items: const [
-                                  DropdownMenuItem(value: 'Female', child: Text('Femenino')),
-                                  DropdownMenuItem(value: 'Male', child: Text('Masculino')),
-                                  DropdownMenuItem(value: 'Prefer not to say', child: Text('Prefiero no decir')),
+                                  DropdownMenuItem(
+                                    value: 'Female',
+                                    child: Text('Femenino', overflow: TextOverflow.ellipsis, maxLines: 1),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Male',
+                                    child: Text('Masculino', overflow: TextOverflow.ellipsis, maxLines: 1),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Prefer not to say',
+                                    child: Text('Prefiero no decir', overflow: TextOverflow.ellipsis, maxLines: 1),
+                                  ),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setState(() => _selectedGender = val);
@@ -523,7 +553,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextField(
                       controller: _locationController,
                       decoration: const InputDecoration(
-                        hintText: 'Guayaquil, Ecuador',
+                        hintText: 'Ej: Guayaquil, Ecuador',
                         prefixIcon: Icon(Icons.location_on_outlined, size: 19, color: AppColors.primary),
                       ),
                     ),
@@ -544,6 +574,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -553,10 +584,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 11,
+          fontSize: 10.5,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.9,
+          letterSpacing: 0.7,
           color: AppColors.textMuted,
         ),
       ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../services/favorites_service.dart';
 
@@ -43,17 +45,37 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   Future<void> _toggleStudio(int id) async {
+    final idx = _studios.indexWhere((s) => int.tryParse('${s['id'] ?? 0}') == id);
+    if (idx < 0) return;
+    final removed = _studios[idx];
+    setState(() => _studios.removeAt(idx));
     try {
-      await FavoritesService.toggleFavoriteStudio(id);
-      await _fetchFavorites();
-    } catch (_) {}
+      await FavoritesService.toggleFavoriteStudio(id, desiredState: false);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _studios.insert(idx.clamp(0, _studios.length), removed));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo quitar de favoritos.')),
+        );
+      }
+    }
   }
 
   Future<void> _toggleClass(int id) async {
+    final idx = _classes.indexWhere((c) => int.tryParse('${c['id'] ?? 0}') == id);
+    if (idx < 0) return;
+    final removed = _classes[idx];
+    setState(() => _classes.removeAt(idx));
     try {
-      await FavoritesService.toggleFavoriteClass(id);
-      await _fetchFavorites();
-    } catch (_) {}
+      await FavoritesService.toggleFavoriteClass(id, desiredState: false);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _classes.insert(idx.clamp(0, _classes.length), removed));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo quitar de favoritos.')),
+        );
+      }
+    }
   }
 
   @override
@@ -89,7 +111,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 child: Row(
                   children: [
-                    _segTab('Estudios (${_studios.length})', 0),
+                    _segTab('Aliados (${_studios.length})', 0),
                     _segTab('Experiencias (${_classes.length})', 1),
                   ],
                 ),
@@ -153,19 +175,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 const Icon(Icons.favorite_border_rounded, size: 44, color: AppColors.primary),
                 const SizedBox(height: 12),
                 const Text(
-                  'Aún no tienes estudios guardados',
+                  'Aún no tienes aliados guardados',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Toca el corazón en cualquier estudio Movana para guardarlo y reservar en un toque.',
+                  'Toca el corazón en cualquier aliado Movana para guardarlo y reservar en un toque.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () => Navigator.pushNamed(context, AppRoutes.search),
-                  child: const Text('Descubrir Estudios'),
+                  child: const Text('Descubrir Aliados'),
                 ),
               ],
             ),
@@ -211,16 +233,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     Positioned(
                       top: 10,
                       left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          studio['primary_category']?.toString() ?? 'Wellness',
-                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
-                        ),
+                      right: 54,
+                      child: MovanaHelpers.buildCategoryBadges(
+                        MovanaHelpers.resolvePartnerCategories(studio),
                       ),
                     ),
                     Positioned(
@@ -247,7 +262,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              studio['name']?.toString() ?? 'Estudio Aliado',
+                              studio['name']?.toString() ?? 'Aliado Movana',
                               style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                             ),
                           ),
@@ -277,7 +292,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       const Row(
                         children: [
                           Text(
-                            'Ver horarios del estudio',
+                            'Ver horarios del aliado',
                             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
                           SizedBox(width: 4),
@@ -317,7 +332,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Guarda tus clases o tratamientos favoritos para volver a reservar rápido.',
+                  'Guarda tus experiencias o tratamientos favoritos para volver a reservar rápido.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
@@ -343,25 +358,41 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         final imgs = cls['images'] as List? ?? [];
         final imgUrl = imgs.isNotEmpty ? ApiConstants.resolveMediaUrl(imgs[0]['image']?.toString()) : '';
         final credits = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
-        final rawTime = (cls['start_time'] ?? '').toString();
-        final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
+        final duration = int.tryParse('${cls['duration_minutes'] ?? 60}') ?? 60;
+        final effectiveDate = MovanaDates.resolveEffectiveDate(cls);
+        final dateLabel = MovanaDates.formatShortEs(effectiveDate);
+        final timeRange = MovanaDates.formatTimeRangeOnly(cls['start_time'], duration);
+        final rating = double.tryParse('${cls['overall_rating'] ?? 0}') ?? 0.0;
+        final category = cls['category']?.toString().trim() ?? '';
+        final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
+        final instructor = (cls['instructor_name'] ?? '').toString().trim();
 
         return GestureDetector(
-          onTap: () => Navigator.pushNamed(context, AppRoutes.classDetails, arguments: id),
+          onTap: () async {
+            final res = await Navigator.pushNamed(
+              context,
+              AppRoutes.classDetails,
+              arguments: {'classId': id, 'selectedDate': effectiveDate},
+            );
+            if (res == false && mounted) {
+              setState(() => _classes.removeWhere((c) => int.tryParse('${c['id'] ?? 0}') == id));
+            }
+          },
           child: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: SizedBox(
-                    width: 82,
-                    height: 82,
+                    width: 90,
+                    height: 100,
                     child: imgUrl.isNotEmpty
                         ? Image.network(imgUrl, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder())
                         : _placeholder(),
@@ -372,27 +403,67 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(
+                        children: [
+                          if (category.isNotEmpty)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.forestSoft,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                category,
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.primary),
+                              ),
+                            ),
+                          const Icon(Icons.star_rounded, size: 13.5, color: AppColors.accentGold),
+                          const SizedBox(width: 2),
+                          Text(
+                            rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
                       Text(
                         cls['name']?.toString() ?? 'Experiencia',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
+                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${cls['studio_name'] ?? 'Estudio'} • $timeStr',
+                        '${cls['studio_name'] ?? 'Aliado Movana'}${instructor.isNotEmpty ? ' • $instructor' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
-                        child: Text(
-                          '$credits cr',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
-                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$dateLabel • $timeRange ($duration min)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.forestMid),
+                      ),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.forestSoft, borderRadius: BorderRadius.circular(999)),
+                            child: Text(
+                              '$credits cr',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$spots cupos disp.',
+                            style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ],
                   ),

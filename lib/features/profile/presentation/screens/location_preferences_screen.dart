@@ -253,7 +253,7 @@ class _LocationPreferencesScreenState extends State<LocationPreferencesScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Mostrar ciudades cercanas', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Incluir estudios cercanos fuera del radio'),
+              subtitle: const Text('Incluir aliados cercanos fuera del radio'),
               activeThumbColor: AppColors.primary,
               value: _showNearbyCities,
               onChanged: (v) => setState(() => _showNearbyCities = v),

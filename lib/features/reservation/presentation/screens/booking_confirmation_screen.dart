@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/utils/movana_dates.dart';
 
@@ -18,19 +21,33 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final studioClass = data['studio_class'] is Map
         ? Map<String, dynamic>.from(data['studio_class'] as Map)
         : <String, dynamic>{};
-    final studio = data['studio'] ?? {};
+    final studio = data['studio'] is Map
+        ? Map<String, dynamic>.from(data['studio'] as Map)
+        : <String, dynamic>{};
 
-    final className = studioClass['name'] ?? 'Experiencia';
-    final studioName = studio['name'] ?? 'Estudio';
-    final instructorName = studioClass['instructor_name'] ?? 'Por asignar';
-    final dateStr = MovanaDates.formatShortEs(
-      MovanaDates.resolveEffectiveDate(studioClass),
-    );
-    final startTimeStr = studioClass['start_time']?.toString() ?? '00:00';
-    final formattedTime = MovanaDates.formatTime24(startTimeStr);
-    final rawLocation = studio['location']?.toString() ?? 'Ubicación no disponible';
-    final lat = studio['latitude'];
-    final lng = studio['longitude'];
+    final classId = int.tryParse('${studioClass['id'] ?? 0}') ?? 0;
+    final className = studioClass['name']?.toString() ?? 'Experiencia';
+    final studioName = studio['name']?.toString() ?? studioClass['studio_name']?.toString() ?? 'Aliado Movana';
+    final instructorName = studioClass['instructor_name']?.toString() ?? 'Por asignar';
+    final effectiveDate = (data['session_date'] != null &&
+            DateTime.tryParse(data['session_date'].toString()) != null)
+        ? DateTime.parse(data['session_date'].toString())
+        : MovanaDates.resolveEffectiveDate(studioClass);
+    final dateStr = MovanaDates.formatShortEs(effectiveDate);
+    final startTimeStr = studioClass['start_time']?.toString() ?? '09:00';
+    final duration = int.tryParse('${studioClass['duration_minutes'] ?? 60}') ?? 60;
+    final formattedTime = MovanaDates.formatTimeRangeOnly(startTimeStr, duration);
+    final addressCandidates = [
+      studio['full_address']?.toString().trim(),
+      studioClass['location']?.toString().trim(),
+      studio['location']?.toString().trim(),
+    ].where((e) => e != null && e.isNotEmpty && e != 'null').cast<String>().toList();
+    final rawLocation = addressCandidates.isNotEmpty
+        ? addressCandidates.first
+        : 'Ubicación disponible en el mapa';
+    final lat = double.tryParse('${studio['latitude'] ?? ''}');
+    final lng = double.tryParse('${studio['longitude'] ?? ''}');
+    final hasCoords = lat != null && lng != null && lat != 0 && lng != 0;
     
     final creditsUsed = data['credits_used'] ?? 0;
     final balanceAfter = data['credits_available'] ?? 0;
@@ -136,7 +153,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   const SizedBox(height: 12),
                   _buildSummaryRow(
                     icon: Icons.location_on_outlined,
-                    label: 'Estudio',
+                    label: 'Aliado',
                     value: studioName,
                   ),
                   const SizedBox(height: 12),
@@ -247,41 +264,105 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE7EDE6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () async {
-                        final query = (lat != null && lng != null)
-                            ? '$lat,$lng'
-                            : Uri.encodeComponent('$studioName $rawLocation Ecuador');
-                        final uri = Uri.parse(
-                          'https://www.google.com/maps/search/?api=1&query=$query',
-                        );
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
-                        }
-                      },
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.map_rounded, size: 32, color: Color(0xFF0F5238)),
-                          SizedBox(height: 6),
-                          Text(
-                            'Ver en Google Maps',
-                            style: TextStyle(
-                              color: Color(0xFF0F5238),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 144,
+                      child: hasCoords
+                          ? Stack(
+                              children: [
+                                FlutterMap(
+                                  options: MapOptions(
+                                    initialCenter: LatLng(lat, lng),
+                                    initialZoom: 15.2,
+                                    interactionOptions: const InteractionOptions(
+                                      flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+                                    ),
+                                  ),
+                                  children: [
+                                    TileLayer(
+                                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                      userAgentPackageName: 'ec.movana.app',
+                                    ),
+                                    MarkerLayer(
+                                      markers: [
+                                        Marker(
+                                          point: LatLng(lat, lng),
+                                          width: 44,
+                                          height: 44,
+                                          child: const Icon(
+                                            Icons.location_on_rounded,
+                                            color: AppColors.primary,
+                                            size: 38,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                Positioned(
+                                  right: 10,
+                                  bottom: 10,
+                                  child: InkWell(
+                                    onTap: () async {
+                                      final uri = Uri.parse(
+                                        'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+                                      );
+                                      if (await canLaunchUrl(uri)) {
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.94),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: AppColors.border),
+                                      ),
+                                      child: const Text(
+                                        'Abrir en Google Maps',
+                                        style: TextStyle(
+                                          color: Color(0xFF0F5238),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Container(
+                              color: const Color(0xFFE7EDE6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () async {
+                                  final query = Uri.encodeComponent('$studioName $rawLocation Ecuador');
+                                  final uri = Uri.parse(
+                                    'https://www.google.com/maps/search/?api=1&query=$query',
+                                  );
+                                  if (await canLaunchUrl(uri)) {
+                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                  }
+                                },
+                                child: const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.map_rounded, size: 32, color: Color(0xFF0F5238)),
+                                    SizedBox(height: 6),
+                                    Text(
+                                      'Ver en Google Maps',
+                                      style: TextStyle(
+                                        color: Color(0xFF0F5238),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -318,7 +399,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () async {
-                          final query = (lat != null && lng != null)
+                          final query = hasCoords
                               ? '$lat,$lng'
                               : Uri.encodeComponent('$studioName $rawLocation Ecuador');
                           final uri = Uri.parse(
@@ -361,7 +442,29 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => MovanaDates.showAddToCalendarSheet(
+                  context,
+                  classId: classId,
+                  className: className,
+                  studioName: studioName,
+                  location: rawLocation,
+                  effectiveDate: effectiveDate,
+                  rawStartTime: startTimeStr,
+                  durationMinutes: duration,
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+                ),
+                icon: const Icon(Icons.event_available_rounded, size: 18),
+                label: const Text('Agregar al calendario'),
+              ),
+            ),
+            const SizedBox(height: 10),
 
             // Buttons
             SizedBox(

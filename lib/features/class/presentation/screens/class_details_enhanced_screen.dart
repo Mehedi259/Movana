@@ -143,7 +143,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
     final images = _classData!['images'] as List? ?? [];
     final totalImages = images.isNotEmpty ? images.length : 1;
     final name = _classData!['name']?.toString() ?? 'Detalle de Experiencia';
-    final studioName = _classData!['studio_name']?.toString() ?? 'Estudio Aliado';
+    final studioName = _classData!['studio_name']?.toString() ?? 'Aliado Movana';
     final studioId = int.tryParse('${_classData!['studio'] ?? ''}');
     final locationAddr = _classData!['studio_address']?.toString() ??
         _classData!['location']?.toString() ??
@@ -161,7 +161,7 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
 
     final instructorName = (_classData!['instructor_name']?.toString().trim().isNotEmpty == true)
         ? _classData!['instructor_name'].toString()
-        : 'Especialista del estudio';
+        : 'Especialista del aliado';
     final instructorDesignation = (_classData!['instructor_designation']?.toString().trim().isNotEmpty == true)
         ? _classData!['instructor_designation'].toString()
         : 'Instructor certificado';
@@ -596,7 +596,10 @@ class _ClassDetailsEnhancedScreenState extends State<ClassDetailsEnhancedScreen>
                                               final res = await Navigator.pushNamed(
                                                 context,
                                                 AppRoutes.reservation,
-                                                arguments: widget.classId,
+                                                arguments: {
+                                                  'classId': widget.classId,
+                                                  'selectedDate': effectiveDate,
+                                                },
                                               );
                                               if (res == true && mounted) {
                                                 setState(() => _isBooked = true);

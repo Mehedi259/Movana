@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../studio/services/studio_service.dart';
 import '../../../profile/services/profile_service.dart';
 import '../../services/booking_service.dart';
 
 class ReservationScreen extends StatefulWidget {
   final int? classId;
-  const ReservationScreen({super.key, this.classId});
+  final DateTime? selectedDate;
+  const ReservationScreen({super.key, this.classId, this.selectedDate});
 
   @override
   State<ReservationScreen> createState() => _ReservationScreenState();
@@ -57,22 +59,34 @@ class _ReservationScreenState extends State<ReservationScreen> {
   Future<void> _handleBooking() async {
     if (widget.classId == null) return;
     setState(() => _isLoading = true);
-    
+
     try {
-      final result = await BookingService.bookClass(widget.classId!);
+      final effectiveDate = MovanaDates.resolveEffectiveDate(
+        _classDetails ?? {},
+        preferredDate: widget.selectedDate,
+      );
+      final result = await BookingService.bookClass(
+        widget.classId!,
+        sessionDate: MovanaDates.isoDateOnly(effectiveDate),
+      );
       if (mounted) {
         setState(() => _isLoading = false);
+        final rawBooking = result['booking'];
+        final bookingPayload = rawBooking is Map
+            ? Map<String, dynamic>.from(rawBooking)
+            : <String, dynamic>{};
+        bookingPayload.putIfAbsent('session_date', () => MovanaDates.isoDateOnly(effectiveDate));
         Navigator.pushNamed(
           context,
           AppRoutes.bookingConfirmation,
-          arguments: result['booking'],
+          arguments: bookingPayload,
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(MovanaHelpers.formatError(e))),
         );
       }
     }
@@ -92,27 +106,32 @@ class _ReservationScreenState extends State<ReservationScreen> {
     final className = classData['name'] ?? 'Experiencia';
     
     // Sometimes 'studio' might be an int ID, and 'studio_name' or 'location' has the string
-    String studioName = 'Estudio Movana';
+    String studioName = 'Aliado Movana';
     if (classData['studio'] is Map) {
-      studioName = classData['studio']['name'] ?? 'Estudio Movana';
+      studioName = classData['studio']['name'] ?? 'Aliado Movana';
     } else if (classData['studio_name'] != null) {
       studioName = classData['studio_name'].toString();
     } else if (classData['location'] != null) {
       studioName = classData['location'].toString();
     }
-    
-    final dateStr = MovanaDates.formatShortEs(
-      MovanaDates.resolveEffectiveDate(classData),
+
+    final effectiveDate = MovanaDates.resolveEffectiveDate(
+      classData,
+      preferredDate: widget.selectedDate,
     );
-    final startTimeStr = classData['start_time'] ?? '00:00:00';
-    final endTimeStr = classData['end_time'] ?? '00:00:00';
-    
-    // Formatting time roughly
+    final dateStr = MovanaDates.formatShortEs(effectiveDate);
+    final startTimeStr = classData['start_time']?.toString() ?? '09:00:00';
+    final duration = int.tryParse('${classData['duration_minutes'] ?? 60}') ?? 60;
+    final rawEndTime = classData['end_time']?.toString().trim() ?? '';
     String formatTime(String time) {
       if (time.length >= 5) return time.substring(0, 5);
       return time;
     }
-    final timeStr = '${formatTime(startTimeStr)} - ${formatTime(endTimeStr)}';
+    final timeStr = (rawEndTime.isNotEmpty && rawEndTime != 'null')
+        ? '${formatTime(startTimeStr)} - ${formatTime(rawEndTime)}'
+        : MovanaDates.formatTimeRangeOnly(startTimeStr, duration);
+    final sessionStartDt = MovanaDates.combineDateAndTime(effectiveDate, startTimeStr);
+    final isWithin12h = sessionStartDt.difference(DateTime.now()).inMinutes < 12 * 60;
 
     final classCost = (double.tryParse((classData['price'] ?? classData['credits_required'] ?? 2).toString()) ?? 2).toInt();
     final userBalance = (creditData['total_available'] ?? 0).toInt();
@@ -328,13 +347,17 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                           color: Color(0xFF0F5238),
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
-                                          studioName,
-                                          style: const TextStyle(
-                                            color: Color(0xFF404943),
-                                            fontSize: 14,
-                                            fontFamily: 'Lexend',
-                                            fontWeight: FontWeight.w400,
+                                        Expanded(
+                                          child: Text(
+                                            studioName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFF404943),
+                                              fontSize: 14,
+                                              fontFamily: 'Lexend',
+                                              fontWeight: FontWeight.w400,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -347,45 +370,47 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Warning Box
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF0F0),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFFFDAD6),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Padding(
-                                padding: EdgeInsets.only(top: 2),
-                                child: Icon(
-                                  Icons.warning_amber_rounded,
-                                  size: 20,
-                                  color: Color(0xFF93000A),
-                                ),
+                        // Warning Box when within 12h
+                        if (isWithin12h) ...[
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF0F0),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFFFDAD6),
+                                width: 1,
                               ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Esta reserva ocurre dentro de las próximas 12 horas.\nAplican condiciones de cancelación tardía.',
-                                  style: TextStyle(
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: const [
+                                Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 20,
                                     color: Color(0xFF93000A),
-                                    fontSize: 14,
-                                    fontFamily: 'Lexend',
-                                    fontWeight: FontWeight.w400,
-                                    height: 1.4,
                                   ),
                                 ),
-                              ),
-                            ],
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Esta reserva ocurre dentro de las próximas 12 horas.\nAplican condiciones de cancelación tardía.',
+                                    style: TextStyle(
+                                      color: Color(0xFF93000A),
+                                      fontSize: 14,
+                                      fontFamily: 'Lexend',
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
+                          const SizedBox(height: 16),
+                        ],
 
                         // Cost Details Box
                         Container(

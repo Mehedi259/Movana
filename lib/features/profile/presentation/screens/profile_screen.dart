@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
@@ -57,9 +58,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+          SnackBar(content: Text(MovanaHelpers.formatError(e))),
         );
       }
+    }
+  }
+
+  Future<void> _confirmAndLogout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.background,
+        title: const Text(
+          '¿Cerrar sesión?',
+          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
+        ),
+        content: const Text(
+          '¿Estás seguro de que deseas cerrar tu sesión actual en Movana?',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _handleLogout();
     }
   }
 
@@ -374,7 +406,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final hasPrev = _creditStatus['has_previous_subscription'] == true;
     final planObj = isActive && _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
     final planName = planObj?['name']?.toString();
-    final renewsOn = _creditStatus['renews_on']?.toString();
+    final periodLabel = MovanaHelpers.subscriptionPeriodLabel(_creditStatus);
     final scheduledPlan = _creditStatus['scheduled_plan'] is Map ? _creditStatus['scheduled_plan']['name']?.toString() : null;
     final tierValue = planName ?? '—';
     final membershipHeading = planName ?? 'Membresía Movana';
@@ -409,7 +441,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         IconButton(
-                          onPressed: _handleLogout,
+                          onPressed: _confirmAndLogout,
                           tooltip: 'Cerrar sesión',
                           icon: const Icon(Icons.logout_rounded, color: AppColors.primary),
                         ),
@@ -538,8 +570,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            (isActive && renewsOn != null && renewsOn.isNotEmpty)
-                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Extra: $topupCr  •  Renueva el $renewsOn'
+                            (periodLabel != null && periodLabel.isNotEmpty)
+                                ? 'Plan: $planCr • Rollover (70%): $rolloverCr • Extra: $topupCr  •  $periodLabel'
                                 : 'Plan: $planCr • Rollover (70%): $rolloverCr • Extra: $topupCr',
                             style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.84)),
                           ),
@@ -668,7 +700,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       _rowItem(
                         Icons.favorite_border_rounded,
-                        'Estudios y Clases Favoritas',
+                        'Aliados y Experiencias Favoritas',
                         onTap: () => Navigator.pushNamed(context, AppRoutes.favorites),
                       ),
                       _rowItem(
@@ -703,7 +735,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ]),
                     const SizedBox(height: 20),
                     OutlinedButton.icon(
-                      onPressed: _handleLogout,
+                      onPressed: _confirmAndLogout,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.error,
                         side: const BorderSide(color: Color(0xFFFECACA)),

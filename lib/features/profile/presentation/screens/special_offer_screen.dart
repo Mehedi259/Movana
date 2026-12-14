@@ -92,7 +92,7 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Disfruta todo el potencial de MOVANA Pro por \$0 hoy y desbloquea créditos en los mejores estudios.',
+                    'Disfruta todo el potencial de MOVANA Pro por \$0 hoy y desbloquea créditos en los mejores aliados.',
                     style: TextStyle(fontSize: 16, color: AppColors.textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 24),
@@ -152,11 +152,11 @@ class _SpecialOfferScreenState extends State<SpecialOfferScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const _BenefitRow(icon: Icons.check_circle, text: 'Créditos mensuales completos para reservar en estudios'),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Créditos mensuales completos para reservar con aliados'),
                   const SizedBox(height: 14),
                   const _BenefitRow(icon: Icons.check_circle, text: 'Cancela cuando quieras desde Planes y créditos'),
                   const SizedBox(height: 14),
-                  const _BenefitRow(icon: Icons.check_circle, text: 'Acceso a estudios aliados en todo Ecuador'),
+                  const _BenefitRow(icon: Icons.check_circle, text: 'Acceso a aliados Movana en todo Ecuador'),
                   const SizedBox(height: 32),
                   CustomButton(
                     text: 'Activar prueba gratis',

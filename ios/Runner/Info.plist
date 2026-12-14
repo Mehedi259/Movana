@@ -34,11 +34,19 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Movana necesita acceder a tu ubicación mientras usas la app para mostrarte estudios, clases y horarios disponibles cerca de ti.</string>
+	<string>Movana necesita acceder a tu ubicación mientras usas la app para mostrarte aliados, experiencias y horarios disponibles cerca de ti.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Movana utiliza tu ubicación para mostrarte estudios cercanos disponibles y mejorar la búsqueda en el mapa.</string>
+	<string>Movana utiliza tu ubicación para mostrarte aliados cercanos disponibles y mejorar la búsqueda en el mapa.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>Movana utiliza tu ubicación para mostrarte estudios y experiencias cercanas en tu ciudad.</string>
+	<string>Movana utiliza tu ubicación para mostrarte aliados y experiencias cercanas en tu ciudad.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Movana necesita acceso a tu calendario para agregar tus reservas y recordatorios de experiencias.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Movana utiliza tu calendario para guardar las fechas y horarios de tus experiencias reservadas.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Movana necesita permiso para agregar eventos de tus experiencias reservadas en tu calendario.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Movana utiliza este permiso del sistema al abrir la ficha nativa del calendario.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Movana necesita acceso a tu galería de fotos para actualizar tu foto de perfil o adjuntar capturas en soporte.</string>
 	<key>NSCameraUsageDescription</key>

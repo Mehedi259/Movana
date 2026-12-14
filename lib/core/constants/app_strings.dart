@@ -4,7 +4,7 @@ class AppStrings {
   
   // Onboarding
   static const String onboarding1Title = 'Bienvenido a Movana';
-  static const String onboarding2Title = 'Encuentra tu estudio';
+  static const String onboarding2Title = 'Encuentra tu aliado';
   static const String onboarding3Title = 'Reserva tu experiencia';
   
   // Auth

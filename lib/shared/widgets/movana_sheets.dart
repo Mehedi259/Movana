@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/movana_cities.dart';
+import '../../core/utils/movana_dates.dart';
+import '../../core/utils/movana_helpers.dart';
 import '../../core/utils/movana_share.dart';
 import '../../core/utils/shared_prefs_helper.dart';
 import '../../features/home/services/home_service.dart';
@@ -114,7 +116,7 @@ Future<void> showEcuadorCityPicker(
             ),
             const SizedBox(height: 4),
             const Text(
-              'Descubre estudios y experiencias verificadas en tu ciudad.',
+              'Descubre aliados y experiencias verificadas en tu ciudad.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
@@ -194,6 +196,7 @@ Future<void> showRolloverWalletSheet(
   final planMonthly = int.tryParse('${planObj?['credits_per_month'] ?? 0}') ?? 0;
   final rolloverCap = int.tryParse('${creditStatus['rollover_cap'] ?? (planMonthly * 0.7).round()}') ??
       (planMonthly * 0.7).round();
+  final periodLabel = MovanaHelpers.subscriptionPeriodLabel(creditStatus);
 
   return showModalBottomSheet<void>(
     context: context,
@@ -229,6 +232,21 @@ Future<void> showRolloverWalletSheet(
                 ),
               ],
             ),
+            if (periodLabel != null) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  '$planName • $periodLabel',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               'Al renovar cada mes, acumulas hasta el 70% de tus créditos no utilizados${rolloverCap > 0 ? ' (máx. $rolloverCap créditos en $planName)' : ''} para tu siguiente ciclo activo.',
@@ -635,6 +653,8 @@ Future<void> showUpgradePlanSheet(
           final sheetTitle = curPlan == null
               ? 'Suscripciones'
               : (allowAllAndDowngrade ? 'Gestionar Suscripción' : 'Mejorar Plan');
+          final periodLabel = MovanaHelpers.subscriptionPeriodLabel(creditStatus);
+          final isCancelScheduled = creditStatus['cancel_at_period_end'] == true;
 
           return _sheetShell(
             maxHeightRatio: 0.80,
@@ -648,9 +668,9 @@ Future<void> showUpgradePlanSheet(
                 const SizedBox(height: 3),
                 Text(
                   curPlan != null
-                      ? 'Plan actual: ${curPlan['name']} ($curCredits cr • \$${(curPrice * 1.15).toStringAsFixed(2)}/mes incl. IVA)'
+                      ? 'Plan actual: ${curPlan['name']} ($curCredits cr • \$${(curPrice * 1.15).toStringAsFixed(2)}/mes incl. IVA)${periodLabel != null ? '\n$periodLabel' : ''}'
                       : 'Elige una membresía mensual (Base USD + 15% IVA)',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
                 ),
                 const SizedBox(height: 12),
                 if (!hasTarget)
@@ -830,56 +850,75 @@ Future<void> showUpgradePlanSheet(
                 ],
                 if (curPlan != null && allowAllAndDowngrade) ...[
                   const SizedBox(height: 10),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            final confirm = await showDialog<bool>(
-                              context: ctx,
-                              builder: (dCtx) => AlertDialog(
-                                title: const Text('¿Cancelar suscripción?'),
-                                content: const Text(
-                                  'Se desactivará la renovación automática al finalizar tu periodo actual. Mantendrás tus créditos restantes hasta esa fecha.',
+                  if (isCancelScheduled)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        periodLabel ?? 'Cancelación programada al cierre del periodo.',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                      ),
+                    )
+                  else
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final confirm = await showDialog<bool>(
+                                context: ctx,
+                                builder: (dCtx) => AlertDialog(
+                                  title: const Text('¿Cancelar suscripción?'),
+                                  content: const Text(
+                                    'Se desactivará la renovación automática al finalizar tu periodo actual. Mantendrás tus créditos restantes hasta esa fecha.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dCtx, false),
+                                      child: const Text('Mantener plan'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                                      onPressed: () => Navigator.pop(dCtx, true),
+                                      child: const Text('Confirmar cancelación'),
+                                    ),
+                                  ],
                                 ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(dCtx, false),
-                                    child: const Text('Mantener plan'),
-                                  ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-                                    onPressed: () => Navigator.pop(dCtx, true),
-                                    child: const Text('Confirmar cancelación'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (confirm != true) return;
-                            setSheetState(() => submitting = true);
-                            try {
-                              await ProfileService.cancelSubscription();
-                              if (ctx.mounted) {
-                                Navigator.pop(ctx);
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('Suscripción cancelada al cierre del periodo.')),
-                                );
+                              );
+                              if (confirm != true) return;
+                              setSheetState(() => submitting = true);
+                              try {
+                                final cancelRes = await ProfileService.cancelSubscription();
+                                if (ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        cancelRes['message']?.toString() ??
+                                            'Suscripción cancelada al cierre del periodo.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                                onSuccess();
+                              } catch (e) {
+                                setSheetState(() => submitting = false);
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(content: Text(MovanaHelpers.formatError(e))),
+                                  );
+                                }
                               }
-                              onSuccess();
-                            } catch (e) {
-                              setSheetState(() => submitting = false);
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
-                                );
-                              }
-                            }
-                          },
-                    child: const Text(
-                      'Cancelar Suscripción',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                            },
+                      child: const Text(
+                        'Cancelar Suscripción',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),
@@ -1032,6 +1071,7 @@ Future<void> showInstantBookConfirmSheet(
   required int totalCredits,
   bool isActiveSubscription = true,
   required String dateLabel,
+  DateTime? sessionDate,
   required String timeStr,
   required VoidCallback onBooked,
   required VoidCallback onNeedCredits,
@@ -1039,6 +1079,7 @@ Future<void> showInstantBookConfirmSheet(
 }) async {
   final cost = double.tryParse('${cls['price'] ?? 0}')?.round() ?? 0;
   final classId = int.tryParse('${cls['id'] ?? 0}') ?? 0;
+  final effectiveDate = sessionDate ?? MovanaDates.resolveEffectiveDate(cls);
   final hasEnough = isActiveSubscription && totalCredits >= cost;
   bool booking = false;
 
@@ -1073,9 +1114,9 @@ Future<void> showInstantBookConfirmSheet(
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 6),
-                      Text('🏢 Estudio: $studioName ($studioAddress)', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text('🏢 Aliado: $studioName ($studioAddress)', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       const SizedBox(height: 3),
-                      Text('👤 Especialista: ${cls['instructor_name'] ?? 'Staff del estudio'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text('👤 Especialista: ${cls['instructor_name'] ?? 'Staff del aliado'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       const SizedBox(height: 3),
                       Text('📅 $dateLabel a las $timeStr', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                       const SizedBox(height: 3),
@@ -1085,7 +1126,7 @@ Future<void> showInstantBookConfirmSheet(
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  '✓ Pase de check-in inmediato sincronizado con el estudio.\n✓ Cancelación gratuita hasta 12 horas antes de iniciar.',
+                  '✓ Pase de check-in inmediato sincronizado con el aliado.\n✓ Cancelación gratuita hasta 12 horas antes de iniciar.',
                   style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.45),
                 ),
                 const SizedBox(height: 14),
@@ -1096,7 +1137,10 @@ Future<void> showInstantBookConfirmSheet(
                         : () async {
                             setSheetState(() => booking = true);
                             try {
-                              await BookingService.bookClass(classId);
+                              await BookingService.bookClass(
+                                classId,
+                                sessionDate: MovanaDates.isoDateOnly(effectiveDate),
+                              );
                               if (ctx.mounted) {
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(ctx).showSnackBar(
@@ -1106,7 +1150,7 @@ Future<void> showInstantBookConfirmSheet(
                               onBooked();
                             } catch (e) {
                               setSheetState(() => booking = false);
-                              final msg = e.toString().replaceAll('Exception: ', '');
+                              final msg = MovanaHelpers.formatError(e);
                               if (ctx.mounted) {
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(msg)));
@@ -1563,43 +1607,57 @@ Future<void> showNuveiCheckoutSheet(
                         keyboardType: idType == '04' || idType == '05'
                             ? TextInputType.number
                             : TextInputType.text,
-                        decoration: const InputDecoration(
-                          labelText: 'Número de Identificación (Cédula / RUC / Pasaporte)',
+                        decoration: InputDecoration(
+                          labelText: 'Número de Identificación *',
+                          hintText: idType == '04'
+                              ? 'Ej: 0991234567001 (13 dígitos RUC)'
+                              : idType == '05'
+                                  ? 'Ej: 0912345678 (10 dígitos Cédula)'
+                                  : 'Ej: Pasaporte o ID fiscal',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: legalNameCtrl,
                         enabled: idType != '07',
                         decoration: const InputDecoration(
-                          labelText: 'Nombre Completo / Razón Social',
+                          labelText: 'Nombre Completo / Razón Social *',
+                          hintText: 'Ej: María Mora / Empresa S.A.',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: billingEmailCtrl,
                         keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
                           labelText: 'Correo de Facturación *',
+                          hintText: 'Ej: facturacion@correo.ec',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: billingAddressCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Dirección (opcional)',
+                          hintText: 'Ej: Av. Amazonas y República',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: billingPhoneCtrl,
                         keyboardType: TextInputType.phone,
                         decoration: const InputDecoration(
                           labelText: 'Teléfono (opcional)',
+                          hintText: 'Ej: 0991234567',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                           isDense: true,
                         ),
                       ),

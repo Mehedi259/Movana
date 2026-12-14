@@ -135,7 +135,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Una sola membresía para estudios boutique de Pilates, Yoga, Recuperación, Spa y Fitness.',
+                'Una sola membresía para aliados de Pilates, Yoga, Recuperación, Spa, Pádel y Fitness.',
                 style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 24),
@@ -154,7 +154,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Nombre completo',
-                        hintText: 'María Mora',
+                        hintText: 'Ej: María Mora',
                         prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                       ),
                     ),
@@ -164,7 +164,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Correo electrónico',
-                        hintText: 'maria.mora@movana.ec',
+                        hintText: 'Ej: maria.mora@movana.ec',
                         prefixIcon: Icon(Icons.email_outlined, color: AppColors.primary),
                       ),
                     ),
@@ -202,7 +202,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             keyboardType: TextInputType.phone,
                             decoration: const InputDecoration(
                               labelText: 'Número de teléfono',
-                              hintText: '0991234567',
+                              hintText: 'Ej: 0991234567',
                             ),
                           ),
                         ),

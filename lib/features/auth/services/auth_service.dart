@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
+import '../../../core/utils/movana_helpers.dart';
 import '../../../core/utils/shared_prefs_helper.dart';
 
 class AuthService {
@@ -48,7 +49,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -77,7 +78,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -99,7 +100,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -129,7 +130,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -151,7 +152,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -179,7 +180,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -209,7 +210,7 @@ class AuthService {
       return data;
     } catch (e) {
       if (e.toString().startsWith('Exception: ')) rethrow;
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 
@@ -227,7 +228,7 @@ class AuthService {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return decoded is Map ? decoded as Map<String, dynamic> : {'data': decoded};
     } else {
-      String errorMsg = 'An error occurred';
+      String errorMsg = 'Ocurrió un error inesperado.';
       if (decoded is Map) {
         if (decoded.containsKey('errors') && decoded['errors'] is Map) {
           final errors = decoded['errors'] as Map;
@@ -246,7 +247,7 @@ class AuthService {
           errorMsg = decoded.values.first.toString();
         }
       }
-      throw Exception(errorMsg);
+      throw Exception(MovanaHelpers.formatError(errorMsg));
     }
   }
 }

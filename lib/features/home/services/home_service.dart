@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/movana_cities.dart';
+import '../../../core/utils/movana_helpers.dart';
 import '../../../core/utils/shared_prefs_helper.dart';
 
 class HomeService {
@@ -50,9 +51,13 @@ class HomeService {
     }
   }
 
-  static Future<List<dynamic>> getClasses() async {
+  static Future<List<dynamic>> getClasses({String? city}) async {
     try {
-      final response = await ApiClient.get(Uri.parse(ApiConstants.classes));
+      final base = Uri.parse(ApiConstants.classes);
+      final uri = (city != null && city.trim().isNotEmpty)
+          ? base.replace(queryParameters: {'city': city.trim()})
+          : base;
+      final response = await ApiClient.get(uri);
       return _processListResponse(response);
     } catch (e) {
       _handleException(e);
@@ -60,22 +65,40 @@ class HomeService {
     }
   }
 
-  static Future<List<dynamic>> getStudios({double? lat, double? lng}) async {
+  static Future<List<dynamic>> getStudios({
+    double? lat,
+    double? lng,
+    String? city,
+    double? radiusKm,
+    double? swLat,
+    double? swLng,
+    double? neLat,
+    double? neLng,
+  }) async {
     try {
       final locPrefs = await SharedPrefsHelper.getLocationPrefs();
       final double targetLat = lat ?? (locPrefs['lat'] as double);
       final double targetLng = lng ?? (locPrefs['lng'] as double);
 
-      final uri = Uri.parse(
-        '${ApiConstants.allStudios}?latitude=$targetLat&longitude=$targetLng',
-      );
+      final params = <String, String>{
+        'latitude': '$targetLat',
+        'longitude': '$targetLng',
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+        if (radiusKm != null && radiusKm > 0) 'radius': '$radiusKm',
+        if (swLat != null && swLng != null && neLat != null && neLng != null) ...{
+          'sw_lat': '$swLat',
+          'sw_lng': '$swLng',
+          'ne_lat': '$neLat',
+          'ne_lng': '$neLng',
+        },
+      };
+      final uri = Uri.parse(ApiConstants.allStudios).replace(queryParameters: params);
       final response = await ApiClient.get(uri);
       if (response.statusCode == 200) {
         return _processListResponse(response);
       }
-      // Fallback to /studios/nearby/ anchored around Quito / saved prefs
       final fallback = await ApiClient.get(
-        Uri.parse(ApiConstants.nearbyStudios(targetLat, targetLng, 20000)),
+        Uri.parse(ApiConstants.nearbyStudios(targetLat, targetLng, radiusKm ?? 35)),
       );
       return _processListResponse(fallback);
     } catch (e) {
@@ -86,7 +109,7 @@ class HomeService {
 
   static void _handleException(dynamic e) {
     if (!e.toString().startsWith('Exception: ')) {
-      throw Exception('Failed to connect to server.');
+      throw Exception(MovanaHelpers.formatError(e));
     }
   }
 

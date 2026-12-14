@@ -20,7 +20,7 @@ class _FAQScreenState extends State<FAQScreen> {
     {
       'question': '¿Cómo funcionan los créditos?',
       'answer':
-          'Los créditos se usan para reservar experiencias en distintos estudios aliados. Cada clase requiere un número específico de créditos según horario, estudio y demanda. Puedes obtener créditos mediante un plan mensual o recargas extra.',
+          'Los créditos se usan para reservar experiencias en distintos aliados Movana. Cada experiencia requiere un número específico de créditos según horario, aliado y demanda. Puedes obtener créditos mediante un plan mensual o recargas extra.',
     },
     {
       'question': '¿Puedo acumular mis créditos no usados?',
@@ -30,7 +30,7 @@ class _FAQScreenState extends State<FAQScreen> {
     {
       'question': '¿Cuál es la política de cancelación tardía?',
       'answer':
-          'Si cancelas una sesión dentro de las 12 horas previas al inicio o no asistes, los créditos utilizados podrían no reembolsarse según la política del estudio.',
+          'Si cancelas una sesión dentro de las 12 horas previas al inicio o no asistes, los créditos utilizados podrían no reembolsarse según la política del aliado.',
     },
     {
       'question': '¿Están seguros mis datos personales?',

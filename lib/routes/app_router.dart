@@ -104,8 +104,26 @@ class AppRouter {
           ),
         );
       case AppRoutes.reservation:
-        final classId = settings.arguments as int?;
-        return MaterialPageRoute(builder: (_) => ReservationScreen(classId: classId));
+        final resArgs = settings.arguments;
+        int? resClassId;
+        DateTime? resDate;
+        if (resArgs is int) {
+          resClassId = resArgs;
+        } else if (resArgs is Map) {
+          resClassId = int.tryParse('${resArgs['classId'] ?? ''}');
+          final rawD = resArgs['selectedDate'];
+          if (rawD is DateTime) {
+            resDate = rawD;
+          } else if (rawD != null) {
+            resDate = DateTime.tryParse(rawD.toString());
+          }
+        }
+        return MaterialPageRoute(
+          builder: (_) => ReservationScreen(
+            classId: resClassId,
+            selectedDate: resDate,
+          ),
+        );
       
       // Profile Settings Routes
       case AppRoutes.editProfile:

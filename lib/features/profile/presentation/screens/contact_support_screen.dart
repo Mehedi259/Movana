@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/custom_button.dart';
 import '../../services/profile_service.dart';
@@ -84,7 +86,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(MovanaHelpers.formatError(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -100,60 +102,67 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
         title: const Text('Soporte'),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Asunto',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _subjectController,
-                validator: (value) => Validators.required(value, 'Asunto'),
-                decoration: const InputDecoration(
-                  hintText: 'Título breve de tu consulta o inconveniente',
-                  filled: true,
-                  fillColor: Color(0xFFF5F5F5),
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Asunto',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Correo electrónico',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _emailController,
-                validator: Validators.email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  hintText: 'Escribe tu correo',
-                  filled: true,
-                  fillColor: Color(0xFFF5F5F5),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _subjectController,
+                  validator: (value) => Validators.required(value, 'Asunto'),
+                  decoration: const InputDecoration(
+                    hintText: 'Título breve de tu consulta o inconveniente',
+                    hintStyle: TextStyle(color: AppColors.textHint),
+                    filled: true,
+                    fillColor: Color(0xFFF5F5F5),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Mensaje',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _messageController,
-                validator: (value) => Validators.required(value, 'Mensaje'),
-                maxLines: 7,
-                decoration: const InputDecoration(
-                  hintText: 'Cuéntanos qué ocurrió...',
-                  filled: true,
-                  fillColor: Color(0xFFF5F5F5),
-                  alignLabelWithHint: true,
+                const SizedBox(height: 24),
+                const Text(
+                  'Correo electrónico',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
-              ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _emailController,
+                  validator: Validators.email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    hintText: 'Escribe tu correo',
+                    hintStyle: TextStyle(color: AppColors.textHint),
+                    filled: true,
+                    fillColor: Color(0xFFF5F5F5),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Mensaje',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _messageController,
+                  validator: (value) => Validators.required(value, 'Mensaje'),
+                  maxLines: 7,
+                  decoration: const InputDecoration(
+                    hintText: 'Cuéntanos qué ocurrió...',
+                    hintStyle: TextStyle(color: AppColors.textHint),
+                    filled: true,
+                    fillColor: Color(0xFFF5F5F5),
+                    alignLabelWithHint: true,
+                  ),
+                ),
               const SizedBox(height: 16),
               InkWell(
                 onTap: _pickAttachment,
@@ -190,6 +199,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

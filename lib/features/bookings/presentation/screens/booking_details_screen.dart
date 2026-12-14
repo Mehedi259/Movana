@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../reservation/services/booking_service.dart';
 
 class BookingDetailsScreen extends StatefulWidget {
@@ -56,7 +57,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(MovanaHelpers.formatError(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -142,25 +143,28 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
           final statusLabel = status == 'cancelled'
               ? 'Cancelada'
               : (status == 'completed' ? 'Completada' : 'Confirmada');
+          final hasReviewed = item['has_reviewed'] == true;
+          final bookedDateLabel = MovanaDates.formatBookingDateLabel(item);
 
           return _BookingCard(
             title: cls['name']?.toString() ?? 'Experiencia',
-            studio: studio['name']?.toString() ?? 'Estudio Movana',
+            studio: studio['name']?.toString() ?? 'Aliado Movana',
             date:
-                '${MovanaDates.formatShortEs(MovanaDates.resolveEffectiveDate(cls))} • ${MovanaDates.formatTime24(cls['start_time']?.toString())}',
+                '$bookedDateLabel • ${MovanaDates.formatTime24(cls['start_time']?.toString())}',
             instructor: cls['instructor_name']?.toString() ?? 'Por asignar',
             credits: int.tryParse(credits.toString()) ?? 0,
             status: statusLabel,
             statusColor: status == 'cancelled' ? AppColors.error : AppColors.success,
+            hasReviewed: canReview && hasReviewed,
             onViewDetails: () {
               final classId = int.tryParse(cls['id']?.toString() ?? '');
               if (classId != null) {
                 Navigator.pushNamed(context, AppRoutes.classDetails, arguments: classId);
               }
             },
-            onLeaveReview: canReview
-                ? () {
-                    Navigator.pushNamed(
+            onLeaveReview: (canReview && !hasReviewed)
+                ? () async {
+                    final reviewed = await Navigator.pushNamed(
                       context,
                       AppRoutes.review,
                       arguments: {
@@ -168,9 +172,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen>
                         'className': cls['name'],
                         'studioName': studio['name'],
                         'instructor': cls['instructor_name'],
-                        'date': cls['date'],
+                        'date': bookedDateLabel,
                       },
                     );
+                    if (reviewed == true && mounted) {
+                      await _fetchBookings();
+                    }
                   }
                 : null,
             onCancel: canCancel ? () => _cancelBooking(item['id']) : null,
@@ -189,6 +196,7 @@ class _BookingCard extends StatelessWidget {
   final int credits;
   final String status;
   final Color statusColor;
+  final bool hasReviewed;
   final VoidCallback onViewDetails;
   final VoidCallback? onLeaveReview;
   final VoidCallback? onCancel;
@@ -201,6 +209,7 @@ class _BookingCard extends StatelessWidget {
     required this.credits,
     required this.status,
     required this.statusColor,
+    this.hasReviewed = false,
     required this.onViewDetails,
     this.onLeaveReview,
     this.onCancel,
@@ -304,6 +313,20 @@ class _BookingCard extends StatelessWidget {
                   child: const Text('Ver detalle >'),
                 ),
               ),
+              if (hasReviewed) ...[
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.forestSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    '✓ Calificada',
+                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  ),
+                ),
+              ],
               if (onLeaveReview != null) ...[
                 const SizedBox(width: 12),
                 Expanded(

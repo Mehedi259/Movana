@@ -115,7 +115,7 @@ class OnboardingScreen2 extends StatelessWidget {
               
               // Description
               const Text(
-                'Disfruta la libertad de reservar tus experiencias en segundos y sin pagos complicados. Usa tus créditos en múltiples estudios y lleva el control de tu bienestar.',
+                'Disfruta la libertad de reservar tus experiencias en segundos y sin pagos complicados. Usa tus créditos en múltiples aliados y lleva el control de tu bienestar.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFF002212),

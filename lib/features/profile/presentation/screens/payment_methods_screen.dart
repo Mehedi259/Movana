@@ -106,7 +106,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: 'Número de tarjeta',
-                          hintText: '4111 1111 1111 1111',
+                          hintText: 'Ej: 4111 1111 1111 1111',
                           prefixIcon: Icon(Icons.credit_card_rounded, color: AppColors.primary),
                         ),
                       ),
@@ -116,7 +116,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
                           labelText: 'Nombre del titular',
-                          hintText: 'Nombre completo en la tarjeta',
+                          hintText: 'Ej: María Mora',
                           prefixIcon: Icon(Icons.person_outline_rounded, color: AppColors.primary),
                         ),
                       ),
@@ -129,7 +129,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                               keyboardType: TextInputType.datetime,
                               decoration: const InputDecoration(
                                 labelText: 'Vencimiento (MM/AA)',
-                                hintText: '11/27',
+                                hintText: 'Ej: 11/27',
                               ),
                             ),
                           ),
@@ -141,7 +141,7 @@ Future<Map<String, dynamic>?> showNuveiAddCardSheet(BuildContext context) async 
                               obscureText: true,
                               decoration: const InputDecoration(
                                 labelText: 'CVV',
-                                hintText: '634',
+                                hintText: 'Ej: 634',
                               ),
                             ),
                           ),

@@ -19,6 +19,8 @@ class ApiClient {
     };
   }
 
+  static const Duration _timeout = Duration(seconds: 25);
+
   static Future<bool> refreshAccessToken() async {
     if (_refreshFuture != null) {
       return await _refreshFuture!;
@@ -31,11 +33,13 @@ class ApiClient {
         completer.complete(false);
         return false;
       }
-      final resp = await http.post(
-        Uri.parse(ApiConstants.tokenRefresh),
-        headers: const {'Content-Type': 'application/json'},
-        body: json.encode({'refresh': refresh}),
-      );
+      final resp = await http
+          .post(
+            Uri.parse(ApiConstants.tokenRefresh),
+            headers: const {'Content-Type': 'application/json'},
+            body: json.encode({'refresh': refresh}),
+          )
+          .timeout(_timeout);
       if (resp.statusCode == 200 && resp.body.isNotEmpty) {
         final data = json.decode(utf8.decode(resp.bodyBytes));
         if (data is Map && data['access'] is String && (data['access'] as String).isNotEmpty) {
@@ -81,7 +85,7 @@ class ApiClient {
 
   static Future<http.Response> get(Uri uri, {bool authenticated = true}) {
     return _sendWithRetry(
-      (h) => http.get(uri, headers: h),
+      (h) => http.get(uri, headers: h).timeout(_timeout),
       authenticated: authenticated,
     );
   }
@@ -92,7 +96,7 @@ class ApiClient {
     bool authenticated = true,
   }) {
     return _sendWithRetry(
-      (h) => http.post(uri, headers: h, body: body),
+      (h) => http.post(uri, headers: h, body: body).timeout(_timeout),
       authenticated: authenticated,
     );
   }
@@ -103,7 +107,7 @@ class ApiClient {
     bool authenticated = true,
   }) {
     return _sendWithRetry(
-      (h) => http.patch(uri, headers: h, body: body),
+      (h) => http.patch(uri, headers: h, body: body).timeout(_timeout),
       authenticated: authenticated,
     );
   }
@@ -114,14 +118,14 @@ class ApiClient {
     bool authenticated = true,
   }) {
     return _sendWithRetry(
-      (h) => http.put(uri, headers: h, body: body),
+      (h) => http.put(uri, headers: h, body: body).timeout(_timeout),
       authenticated: authenticated,
     );
   }
 
   static Future<http.Response> delete(Uri uri, {bool authenticated = true}) {
     return _sendWithRetry(
-      (h) => http.delete(uri, headers: h),
+      (h) => http.delete(uri, headers: h).timeout(_timeout),
       authenticated: authenticated,
     );
   }
@@ -131,13 +135,13 @@ class ApiClient {
   ) async {
     var token = await SharedPrefsHelper.getAccessToken();
     var req = await builder(token);
-    var resp = await http.Response.fromStream(await req.send());
+    var resp = await http.Response.fromStream(await req.send().timeout(_timeout));
     if (resp.statusCode == 401) {
       final refreshed = await refreshAccessToken();
       if (refreshed) {
         token = await SharedPrefsHelper.getAccessToken();
         req = await builder(token);
-        resp = await http.Response.fromStream(await req.send());
+        resp = await http.Response.fromStream(await req.send().timeout(_timeout));
       }
     }
     return resp;

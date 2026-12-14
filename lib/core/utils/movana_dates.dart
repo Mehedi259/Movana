@@ -1,6 +1,6 @@
+import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../constants/api_constants.dart';
 import '../constants/app_colors.dart';
 
 class MovanaDates {
@@ -101,6 +101,40 @@ class MovanaDates {
   static String isoDateOnly(DateTime dt) =>
       '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
 
+  static String formatBookingDateLabel(
+    Map<String, dynamic> bookingItem, {
+    String fallback = 'Horario flexible',
+  }) {
+    final sessionRaw = (bookingItem['session_date'] ?? '').toString().trim();
+    if (sessionRaw.isNotEmpty && sessionRaw != 'null') {
+      final parsed = DateTime.tryParse(sessionRaw);
+      if (parsed != null) return formatShortEs(parsed);
+    }
+    final cls = bookingItem['studio_class'] is Map
+        ? Map<String, dynamic>.from(bookingItem['studio_class'] as Map)
+        : <String, dynamic>{};
+    final rawDate = (cls['date'] ?? '').toString().trim();
+    if (rawDate.isNotEmpty && rawDate != 'null') {
+      final parsed = DateTime.tryParse(rawDate);
+      if (parsed != null) return formatShortEs(parsed);
+    }
+    return fallback;
+  }
+
+  static String formatTimeRangeOnly(dynamic rawTime, int durationMinutes) {
+    final s = (rawTime ?? '').toString().trim();
+    final parts = s.split(':');
+    if (parts.length < 2) return formatTime24(rawTime);
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return formatTime24(rawTime);
+    final start = DateTime(2026, 1, 1, h, m);
+    final end = start.add(Duration(minutes: durationMinutes));
+    String fmt(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    return '${fmt(start)} - ${fmt(end)}';
+  }
+
   static Future<void> showAddToCalendarSheet(
     BuildContext context, {
     required int classId,
@@ -123,16 +157,27 @@ class MovanaDates {
         '${d.hour.toString().padLeft(2, '0')}'
         '${d.minute.toString().padLeft(2, '0')}00Z';
 
-    final dateParam = isoDateOnly(effectiveDate);
-    final icsUri = Uri.parse(
-      '${ApiConstants.baseUrl}/studios/classes/$classId/calendar.ics?date=$dateParam',
+    final cleanLocation = location.isEmpty ? studioName : location;
+    final event = Event(
+      title: '$className ($studioName)',
+      description: 'Experiencia en Movana Ecuador con $studioName.\nhttps://movana.ec',
+      location: cleanLocation,
+      startDate: startLocal,
+      endDate: endLocal,
+      iosParams: const IOSParams(
+        reminder: Duration(minutes: 30),
+        url: 'https://movana.ec',
+      ),
+      androidParams: const AndroidParams(
+        emailInvites: [],
+      ),
     );
     final gcalUri = Uri.https('calendar.google.com', '/calendar/render', {
       'action': 'TEMPLATE',
       'text': '$className ($studioName)',
       'dates': '${gcalFmt(startUtc)}/${gcalFmt(endUtc)}',
       'details': 'Experiencia en Movana Ecuador con $studioName.\nhttps://movana.ec',
-      'location': location.isEmpty ? studioName : location,
+      'location': cleanLocation,
     });
 
     await showModalBottomSheet<void>(
@@ -174,10 +219,17 @@ class MovanaDates {
               ElevatedButton.icon(
                 onPressed: () async {
                   Navigator.pop(ctx);
-                  await launchUrl(icsUri, mode: LaunchMode.externalApplication);
+                  try {
+                    final ok = await Add2Calendar.addEvent2Cal(event);
+                    if (!ok) {
+                      await launchUrl(gcalUri, mode: LaunchMode.externalApplication);
+                    }
+                  } catch (_) {
+                    await launchUrl(gcalUri, mode: LaunchMode.externalApplication);
+                  }
                 },
                 icon: const Icon(Icons.event_available_rounded, size: 18),
-                label: const Text('Calendario de iPhone / Dispositivo (.ics)'),
+                label: const Text('Calendario de iPhone / Dispositivo'),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(

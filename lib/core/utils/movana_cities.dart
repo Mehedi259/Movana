@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 class MovanaCity {
   final String name;
   final String fullLabel;
@@ -39,5 +41,48 @@ MovanaCity matchEcuadorCity(String? raw) {
     if (lower.contains(c.name.toLowerCase())) return c;
   }
   return ecuadorCities.first;
+}
+
+const Distance _cityDistanceCalc = Distance();
+
+bool studioMatchesCity(Map<String, dynamic> studio, MovanaCity city) {
+  final addr = (studio['full_address'] ?? studio['location'] ?? '').toString().toLowerCase();
+  if (addr.contains(city.name.toLowerCase())) return true;
+  final lat = double.tryParse('${studio['latitude'] ?? ''}');
+  final lng = double.tryParse('${studio['longitude'] ?? ''}');
+  if (lat != null && lng != null && lat != 0 && lng != 0) {
+    final km = _cityDistanceCalc.as(
+      LengthUnit.Kilometer,
+      LatLng(city.lat, city.lng),
+      LatLng(lat, lng),
+    );
+    return km <= 35.0;
+  }
+  return false;
+}
+
+bool classMatchesCity(
+  Map<String, dynamic> cls,
+  MovanaCity city, [
+  Map<int, Map<String, dynamic>>? studioMap,
+]) {
+  final addr = (cls['studio_address'] ?? cls['location'] ?? '').toString().toLowerCase();
+  if (addr.contains(city.name.toLowerCase())) return true;
+  final lat = double.tryParse('${cls['latitude'] ?? ''}');
+  final lng = double.tryParse('${cls['longitude'] ?? ''}');
+  if (lat != null && lng != null && lat != 0 && lng != 0) {
+    final km = _cityDistanceCalc.as(
+      LengthUnit.Kilometer,
+      LatLng(city.lat, city.lng),
+      LatLng(lat, lng),
+    );
+    return km <= 35.0;
+  }
+  if (studioMap != null) {
+    final sid = int.tryParse('${cls['studio'] ?? 0}') ?? 0;
+    final st = studioMap[sid];
+    if (st != null) return studioMatchesCity(st, city);
+  }
+  return false;
 }
 

@@ -3,6 +3,7 @@ import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../core/utils/shared_prefs_helper.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
@@ -26,6 +27,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic> _creditStatus = {};
   List<dynamic> _classes = [];
   List<dynamic> _studios = [];
+
+  final Set<int> _pendingFavClassIds = {};
+  final Set<int> _pendingFavStudioIds = {};
 
   static const List<Map<String, dynamic>> _defaultCategories = [
     {'label': 'Pilates', 'icon': Icons.self_improvement_rounded},
@@ -79,10 +83,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final results = await Future.wait([
         ProfileService.getProfile().catchError((_) => <String, dynamic>{}),
         HomeService.getCreditStatus().catchError((_) => <String, dynamic>{}),
-        HomeService.getClasses().catchError((_) => <dynamic>[]),
+        HomeService.getClasses(city: _selectedCity.name).catchError((_) => <dynamic>[]),
         HomeService.getStudios(
           lat: _selectedCity.lat,
           lng: _selectedCity.lng,
+          city: _selectedCity.name,
         ).catchError((_) => <dynamic>[]),
         HomeService.getCategories().catchError((_) => <dynamic>[]),
       ]);
@@ -98,15 +103,22 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         }
       }
-      final studios = List<dynamic>.from(results[3] as List<dynamic>);
-      // Sort city-matching partners first, then `is_new == true`, then chronological (newest first)
-      final cityLower = _selectedCity.name.toLowerCase();
+      final rawStudios = List<dynamic>.from(results[3] as List<dynamic>);
+      final cityStudios = rawStudios
+          .whereType<Map>()
+          .map((s) => Map<String, dynamic>.from(s))
+          .where((s) => studioMatchesCity(s, _selectedCity))
+          .toList();
+      final studios = cityStudios.isNotEmpty || rawStudios.isEmpty
+          ? cityStudios
+          : <Map<String, dynamic>>[];
+
+      final studioById = <int, Map<String, dynamic>>{
+        for (final s in studios)
+          if (int.tryParse('${s['id'] ?? 0}') != null) int.parse('${s['id']}'): s,
+      };
+
       studios.sort((a, b) {
-        final aAddr = '${a['full_address'] ?? ''}'.toLowerCase();
-        final bAddr = '${b['full_address'] ?? ''}'.toLowerCase();
-        final aCity = aAddr.contains(cityLower) ? 0 : 1;
-        final bCity = bAddr.contains(cityLower) ? 0 : 1;
-        if (aCity != bCity) return aCity.compareTo(bCity);
         final aNew = a['is_new'] == true ? 0 : 1;
         final bNew = b['is_new'] == true ? 0 : 1;
         if (aNew != bNew) return aNew.compareTo(bNew);
@@ -121,16 +133,19 @@ class _HomeScreenState extends State<HomeScreen> {
         return bId.compareTo(aId);
       });
 
-      final classes = List<dynamic>.from(results[2] as List<dynamic>);
+      final classes = List<dynamic>.from(results[2] as List<dynamic>)
+          .whereType<Map>()
+          .map((c) => Map<String, dynamic>.from(c))
+          .where((c) => classMatchesCity(c, _selectedCity, studioById))
+          .toList();
       classes.sort((a, b) {
-        final aAddr = '${a['studio_address'] ?? a['location'] ?? ''}'.toLowerCase();
-        final bAddr = '${b['studio_address'] ?? b['location'] ?? ''}'.toLowerCase();
-        final aCity = aAddr.contains(cityLower) ? 0 : 1;
-        final bCity = bAddr.contains(cityLower) ? 0 : 1;
-        if (aCity != bCity) return aCity.compareTo(bCity);
         final aRating = double.tryParse('${a['overall_rating'] ?? 0}') ?? 0;
         final bRating = double.tryParse('${b['overall_rating'] ?? 0}') ?? 0;
-        return bRating.compareTo(aRating);
+        final rCmp = bRating.compareTo(aRating);
+        if (rCmp != 0) return rCmp;
+        final aId = int.tryParse('${a['id'] ?? 0}') ?? 0;
+        final bId = int.tryParse('${b['id'] ?? 0}') ?? 0;
+        return bId.compareTo(aId);
       });
 
       setState(() {
@@ -189,11 +204,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _toggleClassFav(Map<String, dynamic> cls) async {
     final id = int.tryParse('${cls['id'] ?? 0}');
-    if (id == null || id == 0) return;
+    if (id == null || id == 0 || _pendingFavClassIds.contains(id)) return;
     final prev = cls['is_favorite'] == true;
-    setState(() => cls['is_favorite'] = !prev);
+    final next = !prev;
+    _pendingFavClassIds.add(id);
+    setState(() => cls['is_favorite'] = next);
     try {
-      final updated = await FavoritesService.toggleFavoriteClass(id);
+      final updated = await FavoritesService.toggleFavoriteClass(id, desiredState: next);
       if (mounted) setState(() => cls['is_favorite'] = updated);
     } catch (_) {
       if (mounted) {
@@ -202,6 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
           const SnackBar(content: Text('No se pudo guardar en favoritos')),
         );
       }
+    } finally {
+      _pendingFavClassIds.remove(id);
     }
   }
 
@@ -215,11 +234,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _toggleStudioFav(Map<String, dynamic> studio) async {
     final id = int.tryParse('${studio['id'] ?? 0}');
-    if (id == null || id == 0) return;
+    if (id == null || id == 0 || _pendingFavStudioIds.contains(id)) return;
     final prev = studio['is_favorite'] == true;
-    setState(() => studio['is_favorite'] = !prev);
+    final next = !prev;
+    _pendingFavStudioIds.add(id);
+    setState(() => studio['is_favorite'] = next);
     try {
-      final updated = await FavoritesService.toggleFavoriteStudio(id);
+      final updated = await FavoritesService.toggleFavoriteStudio(id, desiredState: next);
       if (mounted) setState(() => studio['is_favorite'] = updated);
     } catch (_) {
       if (mounted) {
@@ -228,6 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
           const SnackBar(content: Text('No se pudo guardar en favoritos')),
         );
       }
+    } finally {
+      _pendingFavStudioIds.remove(id);
     }
   }
 
@@ -312,8 +335,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
                             child: _buildSectionHeader(
                               title: _studios.any((s) => s['is_new'] == true)
-                                  ? 'Nuevos Estudios en ${_selectedCity.name}'
-                                  : 'Estudios en ${_selectedCity.name}',
+                                  ? 'Nuevos Aliados en ${_selectedCity.name}'
+                                  : 'Aliados en ${_selectedCity.name}',
                               actionLabel: 'Ver mapa',
                               onTap: () => Navigator.pushNamed(
                                 context,
@@ -417,7 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasPrev = _creditStatus['has_previous_subscription'] == true;
     final planObj = isActive && _creditStatus['plan'] is Map ? _creditStatus['plan'] as Map : null;
     final planName = planObj?['name']?.toString();
-    final renewsOn = _creditStatus['renews_on']?.toString();
+    final periodLabel = MovanaHelpers.subscriptionPeriodLabel(_creditStatus);
     final primaryCtaLabel = planObj != null
         ? 'Mejorar Plan'
         : (hasPrev ? 'Reactivar' : 'Suscribirse');
@@ -526,10 +549,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
-                      if (renewsOn != null && renewsOn.isNotEmpty) ...[
+                      if (periodLabel != null && periodLabel.isNotEmpty) ...[
                         const SizedBox(height: 3),
                         Text(
-                          'Renueva el $renewsOn',
+                          periodLabel,
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -928,6 +951,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SizedBox(
       height: 256,
       child: ListView.separated(
+        key: const PageStorageKey('home_trending_carousel'),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
         scrollDirection: Axis.horizontal,
         itemCount: visible.length,
@@ -942,7 +966,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final rating = double.tryParse('${cls['overall_rating'] ?? 0}') ?? 0.0;
           final spots = int.tryParse('${cls['available_spots'] ?? cls['capacity'] ?? 0}') ?? 0;
           final isFav = cls['is_favorite'] == true;
-          final studioName = cls['studio_name']?.toString() ?? 'Estudio Aliado';
+          final studioName = cls['studio_name']?.toString() ?? 'Aliado Movana';
           final studioAddr = cls['studio_address']?.toString() ?? _selectedCity.fullLabel;
           final startTime = _formatTime(cls['start_time']);
           final effectiveDate = MovanaDates.resolveEffectiveDate(cls);
@@ -950,6 +974,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final isActiveSub = _creditStatus['is_active'] == true;
 
           return GestureDetector(
+            key: ValueKey('trending_cls_${cls['id'] ?? index}'),
             onTap: () async {
               final res = await Navigator.pushNamed(
                 context,
@@ -1016,22 +1041,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       Positioned(
-                        top: 8,
-                        right: 8,
+                        top: 4,
+                        right: 4,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _toggleClassFav(cls),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 16,
-                              color: isFav ? AppColors.error : AppColors.primary,
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.94),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                size: 17,
+                                color: isFav ? AppColors.error : AppColors.primary,
+                              ),
                             ),
                           ),
                         ),
@@ -1121,6 +1149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   totalCredits: _totalCredits(),
                                   isActiveSubscription: isActiveSub,
                                   dateLabel: dateLabel,
+                                  sessionDate: effectiveDate,
                                   timeStr: startTime,
                                   onBooked: _loadData,
                                   onSubscribeFirst: () => showUpgradePlanSheet(
@@ -1178,9 +1207,9 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.border),
             ),
-            child: const Text(
-              'No hay estudios disponibles ahora mismo. Vuelve pronto o explora otras ciudades.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            child: Text(
+              'No hay aliados disponibles en ${_selectedCity.name} ahora mismo. Vuelve pronto o explora otras ciudades.',
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -1248,40 +1277,50 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (isNew)
-                              Container(
-                                margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accentGoldLight,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'NUEVO',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.accentGold,
+                            Expanded(
+                              child: Wrap(
+                                spacing: 5,
+                                runSpacing: 4,
+                                children: [
+                                  if (isNew)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accentGoldLight,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Text(
+                                        'NUEVO',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.accentGold,
+                                        ),
+                                      ),
+                                    ),
+                                  ...MovanaHelpers.resolvePartnerCategories(studio).map(
+                                    (cat) => Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.forestSoft,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        cat,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.forestSoft,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                studio['primary_category']?.toString() ?? 'Bienestar',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
+                                ],
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 6),
                             GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => _toggleStudioFav(studio),
@@ -1295,7 +1334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          studio['name']?.toString() ?? 'Estudio Aliado',
+                          studio['name']?.toString() ?? 'Aliado Movana',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

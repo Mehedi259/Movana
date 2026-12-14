@@ -48,7 +48,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             title: '2. Datos Personales que Recopilamos',
             content: '''• Datos de registro e identificación: Nombres y apellidos completos, cédula/pasaporte, fecha de nacimiento y correo electrónico.
 • Datos tributarios y de contacto: RUC (de requerir factura SRI), dirección domiciliaria y número de teléfono celular / WhatsApp.
-• Datos de uso e interacción en la app: Historial de clases reservadas, estudios aliados visitados, créditos consumidos, rollover mensual y calificaciones.
+• Datos de uso e interacción en la app: Historial de experiencias reservadas, aliados visitados, créditos consumidos, rollover mensual y calificaciones.
 • Datos técnicos y de navegación: Dirección IP, identificadores únicos del dispositivo, modelo del equipo, sistema operativo y ubicación geográfica aproximada.''',
           ),
           SizedBox(height: 12),
@@ -63,7 +63,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           SizedBox(height: 12),
           _ExpandableSection(
             title: '4. Finalidades del Tratamiento',
-            content: '''1. Gestión de la relación contractual (cuenta, créditos, reservas, ingreso a estudios).
+            content: '''1. Gestión de la relación contractual (cuenta, créditos, reservas, ingreso con aliados).
 2. Cumplimiento legal y tributario (emisión de facturas electrónicas autorizadas por el SRI).
 3. Comunicación operativa (confirmaciones de reserva, recibos y avisos urgentes).
 4. Comunicaciones comerciales (previa autorización del usuario).
@@ -72,7 +72,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           SizedBox(height: 12),
           _ExpandableSection(
             title: '5. Transferencia y Comunicación de Datos a Terceros',
-            content: '''Movana Group S.A. no vende, alquila ni comercializa sus datos personales. Sus datos únicamente se comparten con los Estudios Aliados (para validar su acceso en recepción) y proveedores de infraestructura técnica sujetos a estricta confidencialidad.''',
+            content: '''Movana Group S.A. no vende, alquila ni comercializa sus datos personales. Sus datos únicamente se comparten con los Aliados Movana (para validar su acceso en recepción) y proveedores de infraestructura técnica sujetos a estricta confidencialidad.''',
           ),
           SizedBox(height: 12),
           _ExpandableSection(

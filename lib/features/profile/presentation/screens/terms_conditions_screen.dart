@@ -37,10 +37,10 @@ class TermsConditionsScreen extends StatelessWidget {
           SizedBox(height: 16),
           _ExpandableSection(
             title: '1. Naturaleza del Servicio (Plataforma de Intermediación)',
-            content: '''Movana es una plataforma tecnológica que conecta a usuarios con centros deportivos, gimnasios, academias, estudios de bienestar, entrenadores e instructores independientes ("Estudios Aliados").
+            content: '''Movana es una plataforma tecnológica que conecta a usuarios con centros deportivos, gimnasios, academias, centros de bienestar, recuperación, spa, entrenadores e instructores independientes ("Aliados Movana").
 
 • Intermediario tecnológico: Movana Group S.A. actúa estrictamente como intermediario y facilitador tecnológico. No es un gimnasio, club deportivo ni centro de acondicionamiento físico.
-• Prestación del servicio final: Cada clase, sesión o servicio deportivo reservado es ejecutado bajo la total y exclusiva responsabilidad del Estudio Aliado elegido por el usuario.''',
+• Prestación del servicio final: Cada experiencia, sesión o servicio deportivo reservado es ejecutado bajo la total y exclusiva responsabilidad del Aliado elegido por el usuario.''',
           ),
           SizedBox(height: 12),
           _ExpandableSection(
@@ -52,7 +52,7 @@ class TermsConditionsScreen extends StatelessWidget {
           SizedBox(height: 12),
           _ExpandableSection(
             title: '3. Sistema de Créditos y Política de Rollover (hasta 70%)',
-            content: '''• Valor de las reservas: El costo en créditos por clase varía según el Estudio Aliado, disciplina, equipamiento, horario y demanda.
+            content: '''• Valor de las reservas: El costo en créditos por experiencia varía según el Aliado, disciplina, equipamiento, horario y demanda.
 • Naturaleza jurídica: Los créditos son fichas digitales de acceso interno a la Plataforma. Carecen de valor monetario fuera de Movana.ec y no son reembolsables en dinero.
 • Política de Rollover: Al término de cada ciclo mensual, el usuario activo podrá acumular hasta un máximo del 70% de los créditos del plan de ese mes hacia el ciclo inmediato posterior, siempre que su suscripción se renueve de forma continua.
 • Pérdida por cancelación: Al pausar o cancelar la suscripción mensual, los créditos remanentes expiran definitivamente al finalizar el período prepagado.''',
@@ -76,12 +76,12 @@ class TermsConditionsScreen extends StatelessWidget {
           _ExpandableSection(
             title: '6. Deslinde de Responsabilidad y Exención Médica',
             content: '''• La actividad física involucra riesgos intrínsecos de lesiones corporales. Es responsabilidad exclusiva del usuario consultar con su médico antes de entrenar.
-• Ni Movana Group S.A. ni Marco Aurelio Vinueza Suarez serán responsables por accidentes, lesiones o pérdidas ocurridas dentro de las instalaciones de los Estudios Aliados.''',
+• Ni Movana Group S.A. ni Marco Aurelio Vinueza Suarez serán responsables por accidentes, lesiones o pérdidas ocurridas dentro de las instalaciones de los Aliados Movana.''',
           ),
           SizedBox(height: 12),
           _ExpandableSection(
             title: '7. Reglas de Conducta y Cancelación de Membresías',
-            content: '''• En los Estudios Aliados, el usuario se obliga a respetar horarios, normas de higiene y tratar con respeto a instructores y miembros.
+            content: '''• En los establecimientos de los Aliados Movana, el usuario se obliga a respetar horarios, normas de higiene y tratar con respeto a instructores y miembros.
 • El usuario puede cancelar su membresía web desde su perfil antes de la fecha de corte sin penalidades.''',
           ),
           SizedBox(height: 12),

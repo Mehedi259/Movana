@@ -1,30 +1,58 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:movana/main.dart';
+import 'package:movana/core/utils/movana_helpers.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('buildCategoryBadges renders multi-discipline pills and respects maxBadges', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              MovanaHelpers.buildCategoryBadges(['Cycling', 'Yoga', 'Pilates']),
+              MovanaHelpers.buildCategoryBadges(
+                ['Recovery', 'Sauna', 'Box'],
+                maxBadges: 2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Cycling'), findsOneWidget);
+    expect(find.text('Yoga'), findsOneWidget);
+    expect(find.text('Pilates'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    expect(find.text('Recovery'), findsOneWidget);
+    expect(find.text('Sauna'), findsOneWidget);
+    expect(find.text('Box'), findsNothing);
+  });
+
+  testWidgets('DateSlashInputFormatter formats typed digits into DD/MM/YYYY', (
+    WidgetTester tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TextField(
+            controller: controller,
+            inputFormatters: [DateSlashInputFormatter()],
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), '04101991');
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(controller.text, '04/10/1991');
+    expect(find.text('04/10/1991'), findsOneWidget);
   });
 }

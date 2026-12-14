@@ -6,6 +6,7 @@ import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../core/utils/movana_share.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
 import '../../../favorites/services/favorites_service.dart';
@@ -160,7 +161,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
   }
 
   Future<void> _sharePartner() async {
-    final name = _studio?['name']?.toString() ?? 'Estudio Aliado Movana';
+    final name = _studio?['name']?.toString() ?? 'Aliado Movana';
     final address = _studio?['full_address']?.toString() ?? 'Ecuador';
     final text = MovanaShare.buildStudioShareText(
       studioName: name,
@@ -170,7 +171,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       context,
       subject: '$name en Movana Ecuador',
       text: text,
-      copiedToast: 'Enlace del estudio copiado al portapapeles',
+      copiedToast: 'Enlace del aliado copiado al portapapeles',
     );
   }
 
@@ -205,14 +206,14 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     if (_error != null || _studio == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Detalle del Estudio')),
+        appBar: AppBar(title: const Text('Detalle del Aliado')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error ?? 'Estudio no encontrado', textAlign: TextAlign.center),
+                Text(_error ?? 'Aliado no encontrado', textAlign: TextAlign.center),
                 const SizedBox(height: 14),
                 ElevatedButton(onPressed: _loadData, child: const Text('Reintentar')),
               ],
@@ -258,16 +259,18 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (_studio!['primary_category'] != null &&
-                              _studio!['primary_category'].toString().isNotEmpty)
-                            Container(
+                          ...MovanaHelpers.resolvePartnerCategories(
+                            _studio!,
+                            _studio!['classes'] as List?,
+                          ).map(
+                            (cat) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
                                 color: AppColors.forestSoft,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                _studio!['primary_category'].toString(),
+                                cat,
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
@@ -275,6 +278,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                 ),
                               ),
                             ),
+                          ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
@@ -294,7 +298,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        _studio!['name']?.toString() ?? 'Estudio Aliado',
+                        _studio!['name']?.toString() ?? 'Aliado Movana',
                         style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
@@ -370,7 +374,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       if (videos.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         const Text(
-                          'Videos del Estudio',
+                          'Videos del Aliado',
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.primary),
                         ),
                         const SizedBox(height: 10),
@@ -464,7 +468,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: const Text(
-                                  'No hay experiencias programadas para este día en este estudio.',
+                                  'No hay experiencias programadas para este día con este aliado.',
                                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                                 ),
                               )
@@ -555,7 +559,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       const SizedBox(height: 26),
                       // About + Contact Buttons
                       const Text(
-                        'Sobre el Estudio',
+                        'Sobre el Aliado',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                       const SizedBox(height: 8),
@@ -570,7 +574,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              (_studio!['description']?.toString() ?? 'Estudio boutique aliado de Movana Ecuador.').trim(),
+                              (_studio!['description']?.toString() ?? 'Aliado verificado de Movana Ecuador.').trim(),
                               maxLines: _expandAbout ? null : 4,
                               overflow: _expandAbout ? TextOverflow.visible : TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
@@ -1031,11 +1035,14 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                 : () => showInstantBookConfirmSheet(
                       context,
                       cls: cls,
-                      studioName: _studio!['name']?.toString() ?? 'Estudio Aliado',
+                      studioName: _studio!['name']?.toString() ?? 'Aliado Movana',
                       studioAddress: _studio!['full_address']?.toString() ?? 'Ecuador',
                       totalCredits: _totalCredits(),
                       isActiveSubscription: isActiveSub,
                       dateLabel: dateLabel,
+                      sessionDate: _selectedDayOffset == 0
+                          ? MovanaDates.resolveEffectiveDate(cls)
+                          : targetDate,
                       timeStr: timeStr,
                       onBooked: _loadData,
                       onSubscribeFirst: () => showUpgradePlanSheet(

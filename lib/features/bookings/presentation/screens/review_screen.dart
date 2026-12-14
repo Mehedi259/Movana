@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../reservation/services/booking_service.dart';
 
 class ReviewScreen extends StatefulWidget {
@@ -18,7 +19,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final List<String> _tags = [
     'Excelente instructor',
     'Buen ambiente',
-    'Estudio limpio',
+    'Instalaciones limpias',
     'Buena relación precio-calidad',
     'Relajante',
     'Muy bien organizado',
@@ -70,7 +71,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(MovanaHelpers.formatError(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -83,7 +84,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final args = ModalRoute.of(context)?.settings.arguments;
     int? classId;
     String className = 'Experiencia de bienestar';
-    String studioName = 'Estudio Movana';
+    String studioName = 'Aliado Movana';
     String instructor = 'Instructor';
     String date = '';
 

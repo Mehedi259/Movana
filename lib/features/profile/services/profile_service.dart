@@ -463,6 +463,7 @@ class ProfileService {
           var req = http.MultipartRequest('POST', Uri.parse(ApiConstants.contactSupport));
           if (tok != null) req.headers['Authorization'] = 'Bearer $tok';
           req.fields['subject'] = subject;
+          req.fields['user_email'] = email;
           req.fields['email'] = email;
           req.fields['message'] = message;
           req.fields['category'] = 'App User Support';
@@ -483,6 +484,7 @@ class ProfileService {
               }
             : {
                 'subject': subject,
+                'user_email': email,
                 'email': email,
                 'message': message,
                 'category': 'App User Support',
@@ -513,7 +515,7 @@ class ProfileService {
 
   static void _handleException(dynamic e) {
     if (!e.toString().startsWith('Exception: ')) {
-      throw Exception('Failed to connect to server.');
+      throw Exception('No pudimos conectar con el servidor. Intenta nuevamente.');
     }
   }
 

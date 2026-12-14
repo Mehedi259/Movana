@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
+import '../../../../core/utils/movana_dates.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../shared/widgets/custom_bottom_nav_bar.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
 import '../../../home/services/home_service.dart';
@@ -53,7 +55,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString().replaceAll('Exception: ', '');
+          _error = MovanaHelpers.formatError(e);
           _isLoading = false;
         });
       }
@@ -97,9 +99,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        final msg = e.toString().replaceAll('Exception: ', '');
+        final msg = MovanaHelpers.formatError(e);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-        if (msg.contains('12 hours') || msg.toLowerCase().contains('contact')) {
+        if (msg.contains('12 horas') || msg.toLowerCase().contains('contact')) {
           _showContactPartnerCancelSheet(item);
         }
       }
@@ -110,10 +112,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
     final studio = item['studio'] is Map ? item['studio'] as Map : {};
     final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
-    final className = cls['name']?.toString() ?? 'Experience';
-    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Movana Partner';
+    final className = cls['name']?.toString() ?? 'Experiencia';
+    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Aliado Movana';
     final address = studio['full_address']?.toString() ?? cls['location']?.toString() ?? 'Ecuador';
-    final date = cls['date']?.toString() ?? 'Scheduled';
+    final date = MovanaDates.formatBookingDateLabel(item);
     final rawTime = (cls['start_time'] ?? '').toString();
     final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
 
@@ -183,7 +185,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Muestra este código en la recepción del estudio 10 minutos antes de iniciar tu experiencia.',
+                'Muestra este código en la recepción del aliado 10 minutos antes de iniciar tu experiencia.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.45),
               ),
@@ -219,7 +221,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   void _showContactPartnerCancelSheet(Map<String, dynamic> item) {
     final studio = item['studio'] is Map ? item['studio'] as Map : {};
     final cls = item['studio_class'] is Map ? item['studio_class'] as Map : {};
-    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Estudio Aliado';
+    final studioName = studio['name']?.toString() ?? cls['studio_name']?.toString() ?? 'Aliado Movana';
     final phone = (studio['phone'] ?? '').toString().trim();
     final email = (studio['email'] ?? '').toString().trim();
     final code = item['booking_code']?.toString() ?? 'MVN-${8800 + (int.tryParse('${item['id'] ?? 0}') ?? 0)}';
@@ -245,7 +247,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'La autocancelación cierra 12 horas antes de la clase. Contacta directamente con $studioName por tu pase $code:',
+                'La autocancelación cierra 12 horas antes de la experiencia. Contacta directamente con $studioName por tu pase $code:',
                 style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 16),
@@ -263,7 +265,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 OutlinedButton.icon(
                   onPressed: () => launchUrl(Uri.parse('tel:$phone')),
                   icon: const Icon(Icons.phone_outlined, size: 18),
-                  label: Text('Llamar al estudio ($phone)'),
+                  label: Text('Llamar al aliado ($phone)'),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -330,7 +332,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 16),
-                    _ratingRow('Instalaciones y limpieza del estudio', partnerRating, (v) => setSheet(() => partnerRating = v)),
+                    _ratingRow('Instalaciones y limpieza del aliado', partnerRating, (v) => setSheet(() => partnerRating = v)),
                     _ratingRow('Experiencia y ambiente', experienceRating, (v) => setSheet(() => experienceRating = v)),
                     _ratingRow('Especialista / instructor', specialistRating, (v) => setSheet(() => specialistRating = v)),
                     const SizedBox(height: 12),
@@ -349,24 +351,31 @@ class _BookingsScreenState extends State<BookingsScreen> {
                               setSheet(() => submitting = true);
                               final avg = ((partnerRating + experienceRating + specialistRating) / 3).round().clamp(1, 5);
                               final formattedNote =
-                                  '[Estudio: $partnerRating★ | Experiencia: $experienceRating★ | Especialista: $specialistRating★] ${commentCtrl.text.trim()}'.trim();
+                                  '[Aliado: $partnerRating★ | Experiencia: $experienceRating★ | Especialista: $specialistRating★] ${commentCtrl.text.trim()}'.trim();
                               try {
                                 await BookingService.submitReview(
                                   classId: classId,
                                   rating: avg,
                                   comment: formattedNote,
                                 );
+                                if (mounted) {
+                                  setState(() {
+                                    item['has_reviewed'] = true;
+                                    item['user_review'] = {'rating': avg, 'comment': formattedNote};
+                                  });
+                                }
                                 if (ctx.mounted) {
                                   Navigator.pop(ctx);
                                   ScaffoldMessenger.of(ctx).showSnackBar(
                                     const SnackBar(content: Text('¡Gracias! Tu reseña ha sido publicada.')),
                                   );
                                 }
+                                _fetchBookings();
                               } catch (e) {
                                 setSheet(() => submitting = false);
                                 if (ctx.mounted) {
                                   ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                                    SnackBar(content: Text(MovanaHelpers.formatError(e))),
                                   );
                                 }
                               }
@@ -624,7 +633,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • ${cls['date'] ?? 'Próxima'} a las $timeStr',
+                '${studio['name'] ?? cls['studio_name'] ?? 'Aliado'} • ${MovanaDates.formatBookingDateLabel(item, fallback: 'Próxima')} a las $timeStr',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 3),
@@ -655,7 +664,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                         side: BorderSide(color: canCancel ? const Color(0xFFFECACA) : AppColors.accentGold.withValues(alpha: 0.45)),
                       ),
                       child: Text(
-                        canCancel ? 'Cancelar (+12h)' : 'Contactar estudio',
+                        canCancel ? 'Cancelar (+12h)' : 'Contactar aliado',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -702,6 +711,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
     final credits = item['credits_used'] ?? cls['price'] ?? 0;
     final rawTime = (cls['start_time'] ?? '').toString();
     final timeStr = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
+    final hasReviewed = item['has_reviewed'] == true;
+    final userRating = item['user_review'] is Map ? item['user_review']['rating'] : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -718,7 +729,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${cls['date'] ?? 'Completada'} • $timeStr',
+                  '${MovanaDates.formatBookingDateLabel(item, fallback: 'Completada')} • $timeStr',
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 3),
@@ -728,20 +739,41 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • $credits cr',
+                  '${studio['name'] ?? cls['studio_name'] ?? 'Aliado'} • $credits cr',
                   style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
-          OutlinedButton(
-            onPressed: () => _showReviewSheet(item),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(96, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+          if (hasReviewed)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.forestSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.successLight),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle_rounded, size: 14, color: AppColors.primary),
+                  const SizedBox(width: 4),
+                  Text(
+                    userRating != null ? 'Calificada ($userRating★)' : 'Calificada',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                  ),
+                ],
+              ),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => _showReviewSheet(item),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(96, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: const Text('Calificar ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
-            child: const Text('Calificar ★', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
         ],
       ),
     );
@@ -792,7 +824,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${studio['name'] ?? cls['studio_name'] ?? 'Estudio'} • ${cls['date'] ?? ''}',
+                      '${studio['name'] ?? cls['studio_name'] ?? 'Aliado'} • ${MovanaDates.formatBookingDateLabel(item, fallback: '')}',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],

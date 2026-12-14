@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/movana_helpers.dart';
 import '../../../../shared/widgets/movana_sheets.dart';
 import '../../services/profile_service.dart';
 
@@ -50,7 +51,8 @@ class _PlansScreenState extends State<PlansScreen> {
 
   Future<void> _subscribeToPlan(Map<String, dynamic> plan) async {
     final pid = int.tryParse('${plan['id']}') ?? 1;
-    final hasActive = _mySubscription != null && _mySubscription?['status'] == 'active';
+    final hasActive = _mySubscription != null &&
+        ['active', 'free_trial'].contains(_mySubscription?['status']?.toString());
     if (hasActive) {
       await showUpgradePlanSheet(
         context,
@@ -100,7 +102,7 @@ class _PlansScreenState extends State<PlansScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(MovanaHelpers.formatError(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -121,6 +123,12 @@ class _PlansScreenState extends State<PlansScreen> {
         : null;
     final planTotal = activePlan is Map ? (activePlan['credits_per_month'] ?? 1) : 1;
     final double ratio = planTotal > 0 ? (planCredits / planTotal).clamp(0.0, 1.0).toDouble() : 0.0;
+    final periodLabel = MovanaHelpers.subscriptionPeriodLabel(
+      _creditStatus ?? {},
+      subscription: _mySubscription,
+    );
+    final isCancelScheduled = _creditStatus?['cancel_at_period_end'] == true ||
+        _mySubscription?['cancel_at_period_end'] == true;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -217,20 +225,32 @@ class _PlansScreenState extends State<PlansScreen> {
                                     minHeight: 6,
                                   ),
                                 ),
-                                const SizedBox(height: 14),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: _cancelPlan,
-                                    child: const Text(
-                                      'Cancelar renovación automática',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        decoration: TextDecoration.underline,
+                                const SizedBox(height: 12),
+                                if (periodLabel != null) ...[
+                                  Text(
+                                    periodLabel,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                                if (!isCancelScheduled)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed: _cancelPlan,
+                                      child: const Text(
+                                        'Cancelar renovación automática',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          decoration: TextDecoration.underline,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
                               ],
                             ],
                           ),
@@ -261,7 +281,7 @@ class _PlansScreenState extends State<PlansScreen> {
                                   '$credits créditos al mes',
                                   if ((plan['description'] ?? '').toString().isNotEmpty)
                                     plan['description'].toString(),
-                                  'Acceso a estudios aliados Movana',
+                                  'Acceso a aliados Movana',
                                 ],
                                 buttonText: isCurrent ? 'Plan actual' : 'Seleccionar plan',
                                 isRecommended: (plan['slug']?.toString() == 'pro'),
